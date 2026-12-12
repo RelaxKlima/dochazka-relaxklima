@@ -178,6 +178,11 @@ create policy entries_delete on public.entries for delete to authenticated
     ((member_id = public.my_member_id() and status <> 'approved') or public.is_lead())
     and (not public.is_locked(date) or public.is_boss()));
 
+-- ============ Práva pro přihlášené (nové projekty Supabase je nedávají automaticky) ============
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on public.members, public.jobs, public.month_locks, public.entries to authenticated;
+grant execute on function public.my_member_id(), public.my_role(), public.is_lead(), public.is_boss(), public.is_locked(date) to authenticated;
+
 -- ============ Fotky (soukromé úložiště) ============
 
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
