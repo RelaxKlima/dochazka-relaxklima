@@ -117,6 +117,7 @@ main{padding-bottom:calc(60px + env(safe-area-inset-bottom))}
 #login img,#setpw img{height:56px;display:block;margin:0 auto 18px}
 #login .logo-wrap,#setpw .logo-wrap{background:var(--navy);border-radius:12px;padding:14px;margin:-8px -4px 18px}
 #login .logo-wrap img,#setpw .logo-wrap img{margin:0 auto}
+#login h2{margin:0;text-align:center}#login .lsub{margin:2px 0 16px;text-align:center;color:var(--muted,#667);font-size:14px}
 .offline{position:sticky;top:0;z-index:6;background:var(--danger);color:#fff;text-align:center;padding:6px;font-size:14px}
 @media(max-width:700px){
  nav{position:fixed;left:0;right:0;bottom:0;margin:0;background:var(--navy);display:flex;flex-wrap:nowrap;gap:2px;justify-content:space-around;padding:6px 4px calc(6px + env(safe-area-inset-bottom));z-index:10;box-shadow:0 -4px 14px rgba(0,0,0,.25)}
