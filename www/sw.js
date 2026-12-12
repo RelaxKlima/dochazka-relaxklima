@@ -1,6 +1,6 @@
 // Service worker: uloží aplikaci do telefonu, aby se otevřela i bez signálu.
 // Při každé změně aplikace zvyšte číslo verze.
-const VERSION = 'rk-v4';
+const VERSION = 'rk-v5';
 const SHELL = ['./', 'index.html', 'app.css', 'app.js', 'config.js', 'manifest.webmanifest',
   'vendor/supabase.js', 'icons/logo-white.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 

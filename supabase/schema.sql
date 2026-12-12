@@ -204,3 +204,9 @@ create policy photos_delete on storage.objects for delete to authenticated
 insert into public.members (email, name, role)
 values (lower('VAS_EMAIL@relaxklima.cz'), 'Vaše jméno', 'jednatel')
 on conflict (email) do update set role = 'jednatel', active = true;
+
+-- ============ Celoroční interní zakázky ============
+insert into public.jobs (code, name, client, src) values
+  ('ADM-2026', 'Administrativa 2026', 'Relax Klima', 'interní'),
+  ('SKOL-2026', 'Školení 2026', 'Relax Klima', 'interní')
+on conflict do nothing;
