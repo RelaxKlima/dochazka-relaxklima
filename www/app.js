@@ -391,23 +391,38 @@ function route(){
 addEventListener('hashchange',route);
 
 /* ---------- login ---------- */
-const show=id=>{for(const s of ['login','noaccess','app'])$('#'+s).hidden=s!==id};
-function showLogin(){show('login');$('#lStep1').hidden=false;$('#lStep2').hidden=true;$('#lErr').textContent='';$('#lEmail').value=ls.get('email','')}
+const show=id=>{for(const s of ['login','setpw','noaccess','app'])$('#'+s).hidden=s!==id};
+const lStep=n=>{for(const i of [1,2,3])$('#lStep'+i).hidden=i!==n;$('#lErr').textContent='';$('#lPass').required=n===1};
+function showLogin(){show('login');lStep(1);$('#lEmail').value=ls.get('email','');$('#lPass').value=''}
+const wantPw=()=>new URLSearchParams(location.search).has('heslo');
 $('#lForm').addEventListener('submit',async e=>{
- e.preventDefault();const em=$('#lEmail').value.trim().toLowerCase();if(!em)return;
+ e.preventDefault();if(!$('#lStep2').hidden)return $('#lLink').click();if($('#lStep1').hidden)return;
+ const em=$('#lEmail').value.trim().toLowerCase(),pw=$('#lPass').value;if(!em||!pw)return;
  $('#lSend').disabled=true;$('#lErr').textContent='';
- const {error}=await sb.auth.signInWithOtp({email:em,options:{shouldCreateUser:true,emailRedirectTo:location.origin+location.pathname}});
+ const {error}=await sb.auth.signInWithPassword({email:em,password:pw});
  $('#lSend').disabled=false;
- if(error){$('#lErr').textContent=/rate|seconds/i.test(error.message)?'Příliš mnoho pokusů, zkuste to za chvíli znovu.':'Kód se nepodařilo poslat: '+error.message;return}
- ls.set('email',em);$('#lStep1').hidden=true;$('#lStep2').hidden=false;$('#lSent').textContent=`Na ${em} jsme poslali přihlašovací kód. Opište ho sem (nebo klikněte na odkaz v e-mailu).`;$('#lCode').value='';$('#lCode').focus();
+ if(error){$('#lErr').textContent=/invalid/i.test(error.message)?'Nesprávný e-mail nebo heslo. Přihlašujete se poprvé? Klikněte níže na „První přihlášení nebo zapomenuté heslo“.':/rate|seconds/i.test(error.message)?'Příliš mnoho pokusů, zkuste to za chvíli znovu.':'Přihlášení se nepodařilo: '+error.message;return}
+ ls.set('email',em);
 });
-$('#lVerify').addEventListener('click',async()=>{
- const em=$('#lEmail').value.trim().toLowerCase(),code=$('#lCode').value.replace(/\D/g,'');if(code.length<6)return $('#lErr').textContent='Zadejte celý kód z e-mailu.';
- $('#lVerify').disabled=true;const {error}=await sb.auth.verifyOtp({email:em,token:code,type:'email'});$('#lVerify').disabled=false;
- if(error)$('#lErr').textContent='Kód nesedí nebo vypršel. Zkuste to znovu.';
+$('#lForgot').addEventListener('click',e=>{e.preventDefault();lStep(2);$('#lEmail').focus()});
+$('#lLink').addEventListener('click',async()=>{
+ const em=$('#lEmail').value.trim().toLowerCase();if(!/^\S+@\S+\.\S+$/.test(em))return $('#lErr').textContent='Zadejte platný e-mail.';
+ $('#lLink').disabled=true;$('#lErr').textContent='';
+ const {error}=await sb.auth.signInWithOtp({email:em,options:{shouldCreateUser:true,emailRedirectTo:location.origin+location.pathname+'?heslo=1'}});
+ $('#lLink').disabled=false;
+ if(error){$('#lErr').textContent=/rate|seconds/i.test(error.message)?'Odkaz jsme posílali před chvílí. Zkuste to znovu za minutu.':'Odkaz se nepodařilo poslat: '+error.message;return}
+ ls.set('email',em);lStep(3);$('#lSent').textContent=`Na ${em} jsme poslali e-mail s odkazem. Otevřete ho na tomto zařízení a nastavte si heslo. Pokud e-mail nevidíte, podívejte se i do spamu.`;
 });
-$('#lCode').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('#lVerify').click()}});
-$('#lBack').addEventListener('click',showLogin);
+$('#lBack').addEventListener('click',()=>lStep(1));$('#lBack2').addEventListener('click',()=>lStep(1));
+function askPassword(){return new Promise(done=>{
+ show('setpw');$('#pWho').textContent=`Účet: ${email}. Heslo budete zadávat při každém dalším přihlášení.`;$('#pUser').value=email;$('#pPass').value=$('#pPass2').value='';$('#pErr').textContent='';$('#pPass').focus();
+ $('#pForm').onsubmit=async e=>{e.preventDefault();
+  const p1=$('#pPass').value,p2=$('#pPass2').value;
+  if(p1.length<8)return $('#pErr').textContent='Heslo musí mít aspoň 8 znaků.';
+  if(p1!==p2)return $('#pErr').textContent='Hesla se neshodují.';
+  $('#pSave').disabled=true;const {error}=await sb.auth.updateUser({password:p1,data:{pw_set:true}});$('#pSave').disabled=false;
+  if(error)return $('#pErr').textContent=/same|different/i.test(error.message)?'Nové heslo musí být jiné než to původní.':/weak|short|least/i.test(error.message)?'Heslo je příliš slabé, zvolte delší.':'Heslo se nepodařilo uložit: '+error.message;
+  history.replaceState(null,'',location.pathname+location.hash);done()}})}
 const logout=async()=>{await sb.auth.signOut();me=null;entries=new Map();showLogin()};
 $('#logoutBtn').addEventListener('click',async()=>{if(await ask('Odhlásit se z aplikace?','Odhlásit'))logout()});
 $('#naOut').addEventListener('click',logout);
@@ -421,6 +436,7 @@ async function start(){
  if(error&&!navigator.onLine&&ls.get('me',null)?.email===email){me=ls.get('me',null)}
  else if(error||!data){$('#naEmail').textContent=email;show('noaccess');return}
  else{me=data;ls.set('me',me)}
+ if(navigator.onLine&&(wantPw()||!session.user.user_metadata?.pw_set))await askPassword();
  role=me.role;$('#whoName').textContent=me.name||email;
  show('app');renderKinds();calc();route();await loadAll();route();
 }

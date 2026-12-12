@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;600&family=Titillium+Web:ital,wght@0,300;0,400;0,600;0,700;1,300&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="app.css?v=3">
+<link rel="stylesheet" href="app.css?v=4">
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
 <body>
@@ -21,15 +21,32 @@
   <div class="logo-wrap"><img src="icons/logo-white.svg" alt="Relax Klima"></div>
   <h2>Evidence času na zakázky</h2>
   <div id="lStep1">
-   <label for="lEmail">Váš e-mail</label><input id="lEmail" type="email" inputmode="email" autocomplete="email" required>
-   <div class="actions"><button class="btn" id="lSend" type="submit">Poslat přihlašovací kód</button></div>
+   <label for="lEmail">E-mail</label><input id="lEmail" name="email" type="email" inputmode="email" autocomplete="username" required>
+   <label for="lPass">Heslo</label><input id="lPass" name="password" type="password" autocomplete="current-password">
+   <div class="actions"><button class="btn" id="lSend" type="submit">Přihlásit</button></div>
+   <p class="note"><a href="#" id="lForgot">První přihlášení nebo zapomenuté heslo</a></p>
   </div>
   <div id="lStep2" hidden>
+   <p class="note">Zadejte svůj e-mail. Pošleme vám odkaz, přes který si nastavíte nové heslo.</p>
+   <div class="actions"><button class="btn" id="lLink" type="button">Poslat odkaz na e-mail</button><button class="btn ghost" id="lBack" type="button">Zpět</button></div>
+  </div>
+  <div id="lStep3" hidden>
    <p class="note" id="lSent"></p>
-   <label for="lCode">Kód z e-mailu</label><input id="lCode" inputmode="numeric" autocomplete="one-time-code" maxlength="8">
-   <div class="actions"><button class="btn" id="lVerify" type="button">Přihlásit</button><button class="btn ghost" id="lBack" type="button">Jiný e-mail</button></div>
+   <div class="actions"><button class="btn ghost" id="lBack2" type="button">Zpět na přihlášení</button></div>
   </div>
   <p class="note retmsg" id="lErr"></p>
+ </form>
+</section>
+<section id="setpw" hidden>
+ <form class="box" id="pForm" autocomplete="on">
+  <div class="logo-wrap"><img src="icons/logo-white.svg" alt="Relax Klima"></div>
+  <h2>Nastavte si heslo</h2>
+  <p class="note" id="pWho"></p>
+  <input type="email" id="pUser" autocomplete="username" hidden>
+  <label for="pPass">Nové heslo (aspoň 8 znaků)</label><input id="pPass" type="password" autocomplete="new-password" minlength="8" required>
+  <label for="pPass2">Heslo znovu</label><input id="pPass2" type="password" autocomplete="new-password" minlength="8" required>
+  <div class="actions"><button class="btn" id="pSave" type="submit">Uložit heslo a pokračovat</button></div>
+  <p class="note retmsg" id="pErr"></p>
  </form>
 </section>
 <section id="noaccess" hidden style="min-height:100vh;display:grid;place-items:center;padding:24px;background:var(--navy)">
@@ -208,7 +225,7 @@
 <div class="toast" id="toast" hidden></div>
 
 <script>window.RK_CONFIG={supabaseUrl:"https://ukazka.local",supabaseAnonKey:"ukazka"}</script>
-<script src="demo/mock.js?v=2"></script>
-<script src="app.js?v=3"></script>
+<script src="demo/mock.js?v=3"></script>
+<script src="app.js?v=4"></script>
 </body>
 </html>

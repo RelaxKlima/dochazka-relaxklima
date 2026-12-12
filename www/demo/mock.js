@@ -70,11 +70,13 @@ const listeners=[];
 window.supabase={createClient(){return{
   from:t=>new B(t),
   auth:{
-    getSession:async()=>({data:{session:localStorage.getItem('rkDemoOut')?null:{user:{email:email()}}}}),
+    getSession:async()=>({data:{session:localStorage.getItem('rkDemoOut')?null:{user:{email:email(),user_metadata:{pw_set:true}}}}}),
     onAuthStateChange(cb){listeners.push(cb);return{data:{subscription:{unsubscribe(){}}}}},
     signOut:async()=>{localStorage.setItem('rkDemoOut','1');listeners.forEach(f=>f('SIGNED_OUT',null));return{error:null}},
     signInWithOtp:async({email:e})=>{localStorage.setItem(UKEY,String(e).toLowerCase());localStorage.removeItem('rkDemoOut');setTimeout(()=>location.reload(),300);return{error:null}},
-    verifyOtp:async()=>({error:null})},
+    verifyOtp:async()=>({error:null}),
+    signInWithPassword:async({email:e})=>{localStorage.setItem(UKEY,String(e).toLowerCase());localStorage.removeItem('rkDemoOut');setTimeout(()=>location.reload(),200);return{error:null}},
+    updateUser:async()=>({error:null})},
   storage:{from:()=>({
     upload:async(path,blob)=>{const url=await new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result);f.readAsDataURL(blob)});
       const s=photosStore();s[path]=url;try{localStorage.setItem(PKEY,JSON.stringify(s))}catch(e){return{error:{message:'V ukázce je místo jen na pár fotek.'}}}return{error:null}},
