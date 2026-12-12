@@ -1,0 +1,43 @@
+{
+  "name": "Docházka – denní export do Excelu",
+  "flow": [
+    {
+      "id": 1,
+      "module": "http:ActionSendData",
+      "version": 3,
+      "parameters": {"handleErrors": false, "useNewZLibDeCompress": true},
+      "mapper": {
+        "url": "https://thubbqlksnvyiqjhawtl.supabase.co/rest/v1/rpc/export_csv",
+        "serializeUrl": false,
+        "method": "post",
+        "headers": [
+          {"name": "apikey", "value": "SEM_VLOZTE_TAJNY_KLIC"},
+          {"name": "Content-Type", "value": "application/json"}
+        ],
+        "qs": [],
+        "bodyType": "raw",
+        "parseResponse": true,
+        "authUser": "",
+        "authPass": "",
+        "timeout": "",
+        "shareCookies": false,
+        "ca": "",
+        "rejectUnauthorized": true,
+        "followRedirect": true,
+        "useQuerystring": false,
+        "gzip": true,
+        "useMtls": false,
+        "contentType": "application/json",
+        "data": "{\"ym\": \"{{formatDate(now; \"YYYY-MM\")}}\"}",
+        "followAllRedirects": false
+      },
+      "metadata": {"designer": {"x": 0, "y": 0}}
+    }
+  ],
+  "metadata": {
+    "instant": false,
+    "version": 1,
+    "scenario": {"roundtrips": 1, "maxErrors": 3, "autoCommit": true, "autoCommitTriggerLast": true, "sequential": false, "confidential": false, "dataloss": false, "dlq": false, "freshVariables": false},
+    "designer": {"orphans": []}
+  }
+}
