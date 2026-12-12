@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>UKÁZKA – Evidence času – Relax Klima</title>
+<meta name="theme-color" content="#18345d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Docházka RK">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;600&family=Titillium+Web:ital,wght@0,300;0,400;0,600;0,700;1,300&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="app.css?v=3">
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<section id="login" hidden>
+ <form class="box" id="lForm" autocomplete="on">
+  <div class="logo-wrap"><img src="icons/logo-white.svg" alt="Relax Klima"></div>
+  <h2>Evidence času na zakázky</h2>
+  <div id="lStep1">
+   <label for="lEmail">Váš e-mail</label><input id="lEmail" type="email" inputmode="email" autocomplete="email" required>
+   <div class="actions"><button class="btn" id="lSend" type="submit">Poslat přihlašovací kód</button></div>
+  </div>
+  <div id="lStep2" hidden>
+   <p class="note" id="lSent"></p>
+   <label for="lCode">Kód z e-mailu</label><input id="lCode" inputmode="numeric" autocomplete="one-time-code" maxlength="8">
+   <div class="actions"><button class="btn" id="lVerify" type="button">Přihlásit</button><button class="btn ghost" id="lBack" type="button">Jiný e-mail</button></div>
+  </div>
+  <p class="note retmsg" id="lErr"></p>
+ </form>
+</section>
+<section id="noaccess" hidden style="min-height:100vh;display:grid;place-items:center;padding:24px;background:var(--navy)">
+ <div class="card" style="max-width:420px"><h2>Nemáte přístup</h2><p>E-mail <b id="naEmail"></b> zatím není v seznamu lidí. Požádejte jednatele, aby vás přidal, pak se přihlaste znovu.</p><div class="actions"><button class="btn" id="naRetry" type="button">Zkusit znovu</button><button class="btn ghost" id="naOut" type="button">Odhlásit</button></div></div>
+</section>
+<div id="app" hidden>
+<div class="offline" id="offline" hidden>Jste offline. Záznamy půjde uložit, až bude připojení.</div>
+<header>
+ <div class="bar">
+  <img src="icons/logo-white.svg" alt="Relax Klima">
+  <nav id="nav"></nav>
+  <div class="who"><span id="whoName"></span><button id="installBtn" type="button" hidden>Nainstalovat</button><button id="logoutBtn" type="button">Odhlásit</button></div>
+ </div>
+</header>
+
+<section class="hero">
+ <svg class="deco" viewBox="0 0 100 115" aria-hidden="true"><path fill="#00a6e2" d="M50 0 100 29v58L84 96V38L50 18 16 38v58L0 87V29z"/><path fill="#00a6e2" d="M50 30l23 13v27L50 83 27 70V43z"/></svg>
+ <div class="in">
+  <h1 id="title">Evidence času na zakázky</h1>
+  <p id="sub">Načítám data…</p>
+  <div class="figs" id="figs"></div>
+ </div>
+</section>
+
+<main>
+ <div id="banner" class="banner" hidden></div>
+ 
+
+ <section id="v-zapis" hidden>
+  <div class="grid two">
+   <form id="f" class="card lift" autocomplete="off">
+    <h2 id="fTitle">Nový záznam</h2>
+    <p class="note retmsg" id="fRet" hidden></p>
+    <div class="row">
+     <div><label for="fDate">Datum</label><input id="fDate" type="date" required></div>
+     <div><label for="fJob">Zakázka</label><select id="fJob" required></select></div>
+    </div>
+    <label>Typ práce</label>
+    <div class="chips" id="fKinds"></div>
+    <div class="row">
+     <div><label for="fFrom">Od</label><div class="with"><select id="fFrom" required></select><button type="button" class="btn ghost small" data-now="fFrom">Teď</button></div></div>
+     <div><label for="fTo">Do</label><div class="with"><select id="fTo" required></select><button type="button" class="btn ghost small" data-now="fTo">Teď</button></div></div>
+    </div>
+    <div class="row">
+     <div><label for="fBreak">Pauza</label><select id="fBreak"></select></div>
+     <div><label for="fKm">Ujeté km (nepovinné)</label><input id="fKm" type="number" min="0" step="1" inputmode="numeric"></div>
+    </div>
+    <div class="sum"><span>Odpracováno</span><b id="fHours">0 h</b></div>
+    <label for="fNote">Poznámka</label>
+    <textarea id="fNote" placeholder="Co se dělalo, materiál, problémy…"></textarea>
+    <div id="photoBox">
+     <label>Fotky</label>
+     <div class="thumbs" id="fPhotos"></div>
+     <label class="btn ghost small upl" id="fPick"><input id="fFiles" type="file" accept="image/*" multiple hidden>+ Přidat fotky</label>
+     <span class="note" id="fUpNote"></span>
+    </div>
+    <p class="note" id="fLock" hidden></p>
+    <div class="actions">
+     <button class="btn" id="fSave" type="submit">Uložit záznam</button>
+     <button class="btn ghost" id="fCancel" type="button" hidden>Zrušit úpravu</button>
+    </div>
+   </form>
+   <div class="card">
+    <h2>Moje záznamy</h2>
+    <p class="note">Posledních 14 dní. Schválené záznamy už může měnit jen vedoucí.</p>
+    <div id="mine"></div>
+   </div>
+  </div>
+ </section>
+
+ <section id="v-schvaleni" hidden>
+  <div class="card lift">
+   <div class="actions" style="margin:0;justify-content:space-between">
+    <div><h2>Ke schválení</h2><p class="note" id="aInfo" style="margin:4px 0 0"></p></div>
+    <div class="actions" style="margin:0">
+     <label style="display:flex;gap:8px;align-items:center;font-weight:400;margin:0"><input id="aShowRet" type="checkbox" style="width:auto;min-height:0"> Zobrazit i vrácené</label>
+     <button class="btn ghost" id="aRefresh" type="button">Obnovit</button>
+     <button class="btn" id="aAll" type="button">Schválit vše</button>
+    </div>
+   </div>
+  </div>
+  <div id="aList"></div>
+ </section>
+
+ <section id="v-prehled" hidden>
+  <div class="card lift">
+   <div class="filters">
+    <div><label for="rPeriod">Období</label><select id="rPeriod"><option value="m0">Tento měsíc</option><option value="m1">Minulý měsíc</option><option value="w0">Tento týden</option><option value="y0">Tento rok</option><option value="all">Celé období</option><option value="custom">Vlastní od–do</option></select></div>
+    <div class="cust" hidden><label for="rFrom">Od</label><input id="rFrom" type="date"></div>
+    <div class="cust" hidden><label for="rTo">Do</label><input id="rTo" type="date"></div>
+    <div id="rPersonBox"><label for="rPerson">Zaměstnanec</label><select id="rPerson"></select></div>
+    <div><label for="rJob">Zakázka</label><select id="rJob"></select></div>
+    <div><label for="rStatus">Stav</label><select id="rStatus"><option value="">Všechny</option><option value="approved">Schválené</option><option value="pending">Čekají na schválení</option><option value="returned">Vrácené k opravě</option></select></div>
+    <div class="actions" style="margin:0"><button class="btn" id="rExport" type="button">Export do Excelu</button><button class="btn ghost" id="rReset" type="button" hidden>Zrušit filtry</button></div>
+   </div>
+   <div class="actions" id="lockBox" hidden><span id="lockText" class="note"></span><button class="btn ghost" id="lockBtn" type="button"></button></div>
+  </div>
+  <p class="note" id="rInfo" style="margin:14px 0 0"></p>
+  <div class="kpis" id="kpis"></div>
+  <div class="grid two">
+   <div class="card"><h2>Hodiny podle zakázek</h2><div class="bars" id="byJob"></div></div>
+   <div class="card"><h2 id="byPersonH">Hodiny podle zaměstnanců</h2><div class="bars" id="byPerson"></div><h3 style="margin-top:22px">Podle typu práce</h3><div class="bars" id="byKind"></div></div>
+  </div>
+  <div class="card" style="margin-top:20px">
+   <h2>Záznamy</h2>
+   <div class="scroll"><table class="stack" id="rTable"></table></div>
+  </div>
+ </section>
+
+ <section id="v-zakazky" hidden>
+  <div class="grid two">
+   <form id="j" class="card lift" autocomplete="off">
+    <h2 id="jTitle">Nová zakázka</h2>
+    <div class="row">
+     <div><label for="jCode">Číslo zakázky</label><input id="jCode" placeholder="např. Z-2026-041"></div>
+     <div><label for="jClient">Zákazník</label><input id="jClient"></div>
+    </div>
+    <label for="jName">Název / popis</label><input id="jName" required placeholder="např. Montáž 3× split, kanceláře">
+    <label for="jAddr">Adresa</label><input id="jAddr">
+    <label for="jExt">ID projektu v RAYNETu (nepovinné)</label><input id="jExt" placeholder="vyplní se samo po napojení CRM">
+    <div class="actions">
+     <button class="btn" type="submit">Uložit zakázku</button>
+     <button class="btn ghost" id="jCancel" type="button" hidden>Zrušit úpravu</button>
+    </div>
+    <details style="margin-top:20px">
+     <summary style="cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center">Vložit více zakázek najednou z Excelu</summary>
+     <p class="note">V Excelu označte řádky se sloupci <b>číslo zakázky, název, zákazník, adresa</b> a případně <b>ID v RAYNETu</b> (v tomto pořadí), zkopírujte a vložte sem. Zakázky se stejným číslem se aktualizují.</p>
+     <textarea id="jPaste" rows="5" aria-label="Vložené zakázky z Excelu"></textarea>
+     <div class="actions"><button class="btn ghost" id="jImport" type="button">Načíst zakázky</button></div>
+    </details>
+   </form>
+   <div class="card">
+    <h2>Seznam zakázek</h2>
+    <div class="actions" style="margin-top:8px"><input id="jSearch" type="search" placeholder="Hledat zakázku…" aria-label="Hledat zakázku"></div>
+    <label style="display:flex;gap:8px;align-items:center;font-weight:400"><input id="jShowOff" type="checkbox" style="width:auto;min-height:0"> Zobrazit i uzavřené</label>
+    <div id="jobs"></div>
+   </div>
+  </div>
+ </section>
+
+ <section id="v-lide" hidden>
+  <div class="grid two">
+   <div class="card lift">
+    <h2>Lidé a role</h2>
+    <div id="pList"></div>
+    <div class="actions" id="demoClean" hidden><span class="note">Ukázkoví lidé, jejich záznamy a ukázkové zakázky jdou smazat najednou.</span><button class="btn ghost" id="demoDel" type="button">Smazat ukázková data</button></div>
+   </div>
+   <div>
+    <form class="card" id="mForm" autocomplete="off" hidden>
+     <h2 id="mTitle">Přidat člověka</h2>
+     <label for="mEmail">E-mail (jakýkoli, přihlašuje se jím)</label><input id="mEmail" type="email" inputmode="email" required>
+     <label for="mName">Jméno a příjmení</label><input id="mName" required>
+     <label for="mRole">Role</label><select id="mRole"><option value="monter">Montér / technik</option><option value="vedouci">Vedoucí pracovník</option><option value="jednatel">Jednatel</option></select>
+     <div class="actions"><button class="btn" type="submit">Uložit</button><button class="btn ghost" id="mCancel" type="button" hidden>Zrušit úpravu</button></div>
+     <p class="note">Člověk pak otevře aplikaci, zadá svůj e-mail a přihlásí se kódem, který mu přijde.</p>
+    </form>
+    <div class="card" style="margin-top:20px">
+     <h3>Co smí která role</h3>
+     <div class="scroll"><table><thead><tr><th></th><th>Montér</th><th>Vedoucí</th><th>Jednatel</th></tr></thead><tbody>
+      <tr><td>Zapisovat svůj čas a fotky</td><td>ano</td><td>ano</td><td>ano</td></tr>
+      <tr><td>Upravit svůj záznam</td><td>do schválení</td><td>ano</td><td>ano</td></tr>
+      <tr><td>Vidět záznamy ostatních</td><td>ne</td><td>ano</td><td>ano</td></tr>
+      <tr><td>Schvalovat a vracet záznamy</td><td>ne</td><td>ano</td><td>ano</td></tr>
+      <tr><td>Spravovat zakázky</td><td>ne</td><td>ano</td><td>ano</td></tr>
+      <tr><td>Uzamknout měsíc, spravovat lidi</td><td>ne</td><td>ne</td><td>ano</td></tr>
+     </tbody></table></div>
+    </div>
+   </div>
+  </div>
+ </section>
+</main>
+
+<dialog id="dlg"><p id="dlgText" style="margin-top:0"></p><div class="actions"><button class="btn" id="dlgOk" type="button">OK</button><button class="btn ghost" id="dlgNo" type="button">Zpět</button></div></dialog>
+<dialog id="dlgRet"><h3 style="margin-top:0">Vrátit k opravě</h3><label for="retText">Co je potřeba opravit</label><textarea id="retText" rows="3"></textarea><div class="actions"><button class="btn danger" id="retOk" type="button">Vrátit</button><button class="btn ghost" id="retNo" type="button">Zpět</button></div></dialog>
+</div>
+<div class="toast" id="toast" hidden></div>
+
+<script>window.RK_CONFIG={supabaseUrl:"https://ukazka.local",supabaseAnonKey:"ukazka"}</script>
+<script src="demo/mock.js?v=1"></script>
+<script src="app.js?v=3"></script>
+</body>
+</html>
