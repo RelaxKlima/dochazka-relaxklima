@@ -245,7 +245,7 @@ function bars(el,groups,label,attr){
 function renderPrehled(){
  const pr=period();
  document.querySelectorAll('.cust').forEach(c=>c.hidden=$('#rPeriod').value!=='custom');
- $('#rPersonBox').hidden=role==='monter';$('#byPersonH').textContent=role==='monter'?'Hodiny podle stavu':'Hodiny podle zaměstnanců';
+ $('#rPersonBox').hidden=role==='monter';$('#rExport').hidden=role==='monter';$('#byPersonH').textContent=role==='monter'?'Hodiny podle stavu':'Hodiny podle zaměstnanců';
  const ps=$('#rPerson'),js=$('#rJob'),pv=role==='monter'?'':ps.value,jv=js.value;
  ps.innerHTML='<option value="">Všichni</option>'+visiblePeople().sort((a,b)=>personName(a).localeCompare(personName(b),'cs')).map(u=>`<option value="${esc(u)}">${esc(personName(u))}</option>`).join('');ps.value=pv;
  js.innerHTML='<option value="">Všechny zakázky</option>'+Object.keys(jobs).sort((a,b)=>jobLabel(a).localeCompare(jobLabel(b),'cs')).map(id=>`<option value="${esc(id)}">${esc(jobLabel(id))}</option>`).join('');js.value=jv;
