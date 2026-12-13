@@ -12,7 +12,7 @@ declare
   j    record;
   who  text;
   ini  text;
-  row  jsonb;
+  r    jsonb;
 begin
   if coalesce(trim(new.note),'') = '' then return null; end if;
   select code, name into j from jobs where id = new.job_id;
@@ -20,7 +20,7 @@ begin
   select name into who from members where id = new.member_id;
   select string_agg(upper(left(w,1)),'') into ini
     from regexp_split_to_table(trim(coalesce(who,'')), '\s+') w where w <> '';
-  row := jsonb_build_array(to_char(new.date,'YYMMDD'), coalesce(ini,''), trim(new.note));
+  r := jsonb_build_array(to_char(new.date,'YYMMDD'), coalesce(ini,''), trim(new.note));
   perform net.http_post(
     url  := hook,
     body := jsonb_build_object(
@@ -28,8 +28,8 @@ begin
                || '/' || substr(j.code,1,7)
                || '/' || j.code || ' ' || j.name
                || '/Poznámky ' || j.code || '.xlsx',
-      'row',   jsonb_build_array(row)::text,
-      'first', jsonb_build_array(jsonb_build_array('Datum','Iniciály','Text'), row)::text
+      'row',   jsonb_build_array(r)::text,
+      'first', jsonb_build_array(jsonb_build_array('Datum','Iniciály','Text'), r)::text
     ));
   return null;
 end $$;
