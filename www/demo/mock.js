@@ -13,6 +13,11 @@ const role=()=>me()?.role;
 const lead=()=>['jednatel','vedouci'].includes(role());
 const locked=d=>db.month_locks.some(l=>l.ym===String(d).slice(0,7)&&l.locked);
 function guard(r,old){
+  if(!r.time_from||!r.time_to){
+    if(!String(r.note||'').trim()&&!(r.photos||[]).length)throw new Error('Záznam bez času musí mít poznámku nebo fotku');
+    r.time_from=r.time_to=null;r.hours=0;r.break_min=0;r.km=0;r.kind='Fotky a poznámka';r.status='note';r.ret_msg='';r.approved_by=null;r.approved_at=null;r.updated_at=new Date().toISOString();
+    if(!lead())r.member_id=old?old.member_id:me().id;
+    return r}
   const [a,b]=[r.time_from,r.time_to].map(t=>{const [h,m]=String(t).split(':');return h*60+ +m});
   let d=b-a;if(d<=0)d+=1440;d-=(r.break_min||0);
   if(d<=0)throw new Error('Odpracovaný čas musí být kladný');

@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;600&family=Titillium+Web:ital,wght@0,300;0,400;0,600;0,700;1,300&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="app.css?v=5">
+<link rel="stylesheet" href="app.css?v=6">
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
 <body>
@@ -80,10 +80,13 @@
    <form id="f" class="card lift" autocomplete="off">
     <h2 id="fTitle">Nový záznam</h2>
     <p class="note retmsg" id="fRet" hidden></p>
+    <div class="seg" id="fMode" role="group" aria-label="Druh záznamu"><button type="button" data-mode="time" aria-pressed="true">Čas</button><button type="button" data-mode="note" aria-pressed="false">Fotky a poznámka</button></div>
+    <p class="note" id="fModeNote" hidden>Jen fotky a poznámka k zakázce, bez zápisu času. Do výkazu hodin se nepočítá.</p>
     <div class="row">
      <div><label for="fDate">Datum</label><input id="fDate" type="date" required></div>
      <div><label for="fJob">Zakázka</label><select id="fJob" required></select></div>
     </div>
+    <div id="timeBox">
     <label>Typ práce</label>
     <div class="chips" id="fKinds"></div>
     <div class="row">
@@ -95,6 +98,7 @@
      <div><label for="fKm">Ujeté km (nepovinné)</label><input id="fKm" type="number" min="0" step="1" inputmode="numeric"></div>
     </div>
     <div class="sum"><span>Odpracováno</span><b id="fHours">0 h</b></div>
+    </div>
     <label for="fNote">Poznámka</label>
     <textarea id="fNote" placeholder="Co se dělalo, materiál, problémy…"></textarea>
     <div id="photoBox">
@@ -139,7 +143,7 @@
     <div class="cust" hidden><label for="rTo">Do</label><input id="rTo" type="date"></div>
     <div id="rPersonBox"><label for="rPerson">Zaměstnanec</label><select id="rPerson"></select></div>
     <div><label for="rJob">Zakázka</label><select id="rJob"></select></div>
-    <div><label for="rStatus">Stav</label><select id="rStatus"><option value="">Všechny</option><option value="approved">Schválené</option><option value="pending">Čekají na schválení</option><option value="returned">Vrácené k opravě</option></select></div>
+    <div><label for="rStatus">Stav</label><select id="rStatus"><option value="">Všechny</option><option value="approved">Schválené</option><option value="pending">Čekají na schválení</option><option value="returned">Vrácené k opravě</option><option value="note">Fotky a poznámky (bez času)</option></select></div>
     <div class="actions" style="margin:0"><button class="btn" id="rExport" type="button">Export do Excelu</button><button class="btn ghost" id="rReset" type="button" hidden>Zrušit filtry</button></div>
    </div>
    <div class="actions" id="lockBox" hidden><span id="lockText" class="note"></span><button class="btn ghost" id="lockBtn" type="button"></button></div>
@@ -225,7 +229,7 @@
 <div class="toast" id="toast" hidden></div>
 
 <script>window.RK_CONFIG={supabaseUrl:"https://ukazka.local",supabaseAnonKey:"ukazka"}</script>
-<script src="demo/mock.js?v=3"></script>
-<script src="app.js?v=4"></script>
+<script src="demo/mock.js?v=4"></script>
+<script src="app.js?v=5"></script>
 </body>
 </html>

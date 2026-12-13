@@ -210,3 +210,5 @@ insert into public.jobs (code, name, client, src) values
   ('ADM-2026', 'Administrativa 2026', 'Relax Klima', 'interní'),
   ('SKOL-2026', 'Školení 2026', 'Relax Klima', 'interní')
 on conflict do nothing;
+
+-- Záznamy „Fotky a poznámka“ bez času: po tomto souboru spusťte ještě supabase/fotky-poznamky.sql

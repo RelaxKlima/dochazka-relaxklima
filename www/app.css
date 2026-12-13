@@ -126,3 +126,7 @@ main{padding-bottom:calc(60px + env(safe-area-inset-bottom))}
  main{padding-bottom:calc(100px + env(safe-area-inset-bottom))}
  .toast{bottom:calc(90px + env(safe-area-inset-bottom))}
 }
+.seg{display:flex;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:4px;gap:4px;margin:4px 0 12px}
+.seg button{flex:1;border:0;background:none;border-radius:9px;min-height:40px;font:inherit;font-weight:600;color:var(--ink);cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--navy);color:#fff}
+.pill.note{background:#e3f5fc;color:#00739e}
