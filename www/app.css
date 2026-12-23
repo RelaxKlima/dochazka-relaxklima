@@ -130,3 +130,6 @@ main{padding-bottom:calc(60px + env(safe-area-inset-bottom))}
 .seg button{flex:1;border:0;background:none;border-radius:9px;min-height:40px;font:inherit;font-weight:600;color:var(--ink);cursor:pointer}
 .seg button[aria-pressed=true]{background:var(--navy);color:#fff}
 .pill.note{background:#e3f5fc;color:#00739e}
+.pokyn{margin:8px 0 0;padding:8px 12px;border-inline-start:4px solid var(--cyan);background:var(--soft);border-radius:6px;white-space:pre-line;font-size:15px}
+.ent.zrus b,.ent.zrus small{text-decoration:line-through}
+#fPostup{width:100%;padding:0;accent-color:var(--cyan)}

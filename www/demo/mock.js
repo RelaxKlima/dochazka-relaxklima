@@ -71,9 +71,32 @@ B.prototype.then=function(ok,no){
     return this.one?{data:data[0]||null,error:null}:{data,error:null};
   }catch(e){return {data:null,error:{message:e.message}}}})();
   return Promise.resolve(res).then(ok,no)};
+// Ukázka napojení na CRM: výjezdy se počítají ode dneška, žádosti a postup zůstávají v prohlížeči.
+const den=n=>{const d=new Date();d.setDate(d.getDate()+n);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const cas=(n,h)=>new Date(den(n)+'T'+h).toISOString();
+function prehled(){
+  const m=me(),J=db.jobs.filter(j=>/^RK/.test(j.code)),P=db.postup=db.postup||{};
+  const v=(i,n,od,do_,druh,extra)=>{const j=J[i];return{id:'00000000-0000-4000-8000-00000000000'+(i+1),job:j.id,kod:j.code,nazev:j.name,druh,od:cas(n,od),do:cas(n,do_),zruseno:false,zmeneno:false,lhuta:den(n+7),
+    vykaz:db.entries.some(e=>e.member_id===m.id&&e.job_id===j.id&&e.date===den(n)),...(n>=0?{zakaznik:j.client,adresa:j.addr,pokyn:'',pokyn_vyjezdu:'',tym:[]}:{}),...extra}};
+  const vyjezdy=role()==='monter'?[v(1,-2,'08:00','12:00','servis'),v(0,0,'08:00','16:00','montaz',{pokyn:'Venkovní jednotku dát na konzoli vlevo od okna.',tym:['Petr Dvořák']}),v(2,1,'07:30','15:00','montaz',{zmeneno:true}),v(3,2,'09:00','11:00','servis',{zruseno:true})]:[];
+  return{spusteno:true,vyjezdy,prideleno:role()==='vedouci'?J.map(j=>({job:j.id,pokyn:''})):[],postup:Object.fromEntries(J.map(j=>[j.id,P[j.id]||{procento:40,verze:1}])),
+    zadosti:(db.zadosti||[]).filter(z=>z.member===m.id)}}
+const radek=(id,p,m)=>({id,member_id:m,date:p.datum,job_id:p.job,kind:p.druh,time_from:p.od||null,time_to:p.do||null,break_min:p.pauza,km:p.km,note:p.poznamka,photos:p.fotky});
+const RPC={
+  doch_prehled:()=>prehled(),
+  doch_podani:({p})=>{
+    const stary=db.entries.find(e=>e.id===p.id);if(stary)return{opakovane:true,zaznam:stary};
+    if(role()!=='jednatel'&&(locked(p.datum)||p.datum<den(-7)))throw Object.assign(new Error('Lhůta 7 dní skončila.'),{hint:'ZADOST'});
+    let z=null;if(p.od||p.poznamka||p.fotky.length){z=guard({created_at:new Date().toISOString(),...radek(p.id,p,me().id),status:lead()?'approved':'pending'},null);db.entries.push(z)}
+    if(p.postup!=null)db.postup[p.job]={procento:p.postup,verze:Date.now()};
+    return{opakovane:false,zaznam:z,postup:p.postup!=null?'platny':null}},
+  doch_zadost:({p})=>{(db.zadosti=db.zadosti||[]).unshift({id:p.id,member:me().id,job:p.job,popis:p.popis||'',datum:p.datum,stav:'ceka',odpoved:'',duvod:p.duvod});return p.id},
+  doch_oprava:({p_entry,p_data})=>{const i=db.entries.findIndex(e=>e.id===p_entry);if(!p_data){db.entries.splice(i,1);return null}
+    return db.entries[i]=guard({...db.entries[i],...radek(p_entry,p_data,db.entries[i].member_id),status:'approved'},db.entries[i])}};
 const listeners=[];
 window.supabase={createClient(){return{
   from:t=>new B(t),
+  rpc:async(f,p)=>{try{const data=RPC[f](p);save();return{data:JSON.parse(JSON.stringify(data??null)),error:null}}catch(e){return{data:null,error:e}}},
   auth:{
     getSession:async()=>({data:{session:localStorage.getItem('rkDemoOut')?null:{user:{email:email(),user_metadata:{pw_set:true}}}}}),
     onAuthStateChange(cb){listeners.push(cb);return{data:{subscription:{unsubscribe(){}}}}},

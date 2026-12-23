@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;600&family=Titillium+Web:ital,wght@0,300;0,400;0,600;0,700;1,300&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="app.css?v=6">
+<link rel="stylesheet" href="app.css?v=7">
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
 <body>
@@ -76,6 +76,7 @@
  
 
  <section id="v-zapis" hidden>
+  <div class="card lift" id="vyjezdy" style="margin-bottom:20px" hidden><h2>Moje výjezdy</h2><div id="vList"></div></div>
   <div class="grid two">
    <form id="f" class="card lift" autocomplete="off">
     <h2 id="fTitle">Nový záznam</h2>
@@ -86,6 +87,8 @@
      <div><label for="fDate">Datum</label><input id="fDate" type="date" required></div>
      <div><label for="fJob">Zakázka</label><select id="fJob" required></select></div>
     </div>
+    <div id="jinaBox" hidden><label for="fJina">Která zakázka to byla</label><input id="fJina" maxlength="200" placeholder="Zákazník, místo nebo číslo RK"></div>
+    <p class="pokyn" id="fPokyn" hidden></p>
     <div id="timeBox">
     <label>Typ práce</label>
     <div class="chips" id="fKinds"></div>
@@ -107,6 +110,11 @@
      <label class="btn ghost small upl" id="fPick"><input id="fFiles" type="file" accept="image/*" multiple hidden>+ Přidat fotky</label>
      <span class="note" id="fUpNote"></span>
     </div>
+    <div id="postupBox" hidden>
+     <label for="fPostup">Hotovo na zakázce: <b id="postupTxt"></b></label>
+     <input id="fPostup" type="range" min="0" max="100" step="5">
+     <span class="note" id="postupInfo"></span>
+    </div>
     <p class="note" id="fLock" hidden></p>
     <div class="actions">
      <button class="btn" id="fSave" type="submit">Uložit záznam</button>
@@ -117,6 +125,7 @@
     <h2>Moje záznamy</h2>
     <p class="note">Posledních 14 dní. Schválené záznamy už může měnit jen vedoucí.</p>
     <div id="mine"></div>
+    <div id="zadosti" hidden><h3 style="margin-top:22px">Moje žádosti</h3><div id="zList"></div></div>
    </div>
   </div>
  </section>
@@ -164,6 +173,7 @@
   <div class="grid two">
    <form id="j" class="card lift" autocomplete="off">
     <h2 id="jTitle">Nová zakázka</h2>
+    <p class="note" id="jCrm" hidden>Zakázky s číslem RK se zakládají a mění v CRM. Tady jen interní, například ADM nebo SKOL.</p>
     <div class="row">
      <div><label for="jCode">Číslo zakázky</label><input id="jCode" placeholder="např. Z-2026-041"></div>
      <div><label for="jClient">Zákazník</label><input id="jClient"></div>
@@ -212,9 +222,9 @@
      <div class="scroll"><table><thead><tr><th></th><th>Montér</th><th>Vedoucí</th><th>Jednatel</th></tr></thead><tbody>
       <tr><td>Zapisovat svůj čas a fotky</td><td>ano</td><td>ano</td><td>ano</td></tr>
       <tr><td>Upravit svůj záznam</td><td>do schválení</td><td>ano</td><td>ano</td></tr>
-      <tr><td>Vidět záznamy ostatních</td><td>ne</td><td>ano</td><td>ano</td></tr>
+      <tr><td>Vidět záznamy ostatních</td><td>ne</td><td id="roleVed">ano</td><td>ano</td></tr>
       <tr><td>Schvalovat a vracet záznamy</td><td>ne</td><td>ano</td><td>ano</td></tr>
-      <tr><td>Spravovat zakázky</td><td>ne</td><td>ano</td><td>ano</td></tr>
+      <tr><td>Spravovat zakázky</td><td>ne</td><td id="roleZak">ano</td><td>ano</td></tr>
       <tr><td>Uzamknout měsíc, spravovat lidi</td><td>ne</td><td>ne</td><td>ano</td></tr>
      </tbody></table></div>
     </div>
@@ -224,12 +234,12 @@
 </main>
 
 <dialog id="dlg"><p id="dlgText" style="margin-top:0"></p><div class="actions"><button class="btn" id="dlgOk" type="button">OK</button><button class="btn ghost" id="dlgNo" type="button">Zpět</button></div></dialog>
-<dialog id="dlgRet"><h3 style="margin-top:0">Vrátit k opravě</h3><label for="retText">Co je potřeba opravit</label><textarea id="retText" rows="3"></textarea><div class="actions"><button class="btn danger" id="retOk" type="button">Vrátit</button><button class="btn ghost" id="retNo" type="button">Zpět</button></div></dialog>
+<dialog id="dlgRet"><h3 style="margin-top:0" id="retTitle">Vrátit k opravě</h3><label for="retText" id="retLabel">Co je potřeba opravit</label><textarea id="retText" rows="3"></textarea><div class="actions"><button class="btn danger" id="retOk" type="button">Vrátit</button><button class="btn ghost" id="retNo" type="button">Zpět</button></div></dialog>
 </div>
 <div class="toast" id="toast" hidden></div>
 
 <script>window.RK_CONFIG={supabaseUrl:"https://ukazka.local",supabaseAnonKey:"ukazka"}</script>
-<script src="demo/mock.js?v=4"></script>
-<script src="app.js?v=6"></script>
+<script src="demo/mock.js?v=5"></script>
+<script src="app.js?v=7"></script>
 </body>
 </html>
