@@ -79,15 +79,18 @@ function prehled(){
   const v=(i,n,od,do_,druh,extra)=>{const j=J[i];return{id:'00000000-0000-4000-8000-00000000000'+(i+1),job:j.id,kod:j.code,nazev:j.name,druh,od:cas(n,od),do:cas(n,do_),zruseno:false,zmeneno:false,lhuta:den(n+7),
     vykaz:db.entries.some(e=>e.member_id===m.id&&e.job_id===j.id&&e.date===den(n)),...(n>=0?{zakaznik:j.client,adresa:j.addr,pokyn:'',pokyn_vyjezdu:'',tym:[]}:{}),...extra}};
   const vyjezdy=role()==='monter'?[v(1,-2,'08:00','12:00','servis'),v(0,0,'08:00','16:00','montaz',{pokyn:'Venkovní jednotku dát na konzoli vlevo od okna.',tym:['Petr Dvořák']}),v(2,1,'07:30','15:00','montaz',{zmeneno:true}),v(3,2,'09:00','11:00','servis',{zruseno:true})]:[];
-  return{spusteno:true,vyjezdy,prideleno:role()==='vedouci'?J.map(j=>({job:j.id,pokyn:''})):[],postup:Object.fromEntries(J.map(j=>[j.id,P[j.id]||{procento:40,verze:1}])),
+  const zar=['Ložnice','Obývák','Venkovní jednotka'].map((nazev,i)=>({id:'00000000-0000-4000-8000-00000000010'+i,nazev}));
+  return{spusteno:true,zarizeni:{[J[0].id]:zar},vazby:db.vazby||{},vyjezdy,prideleno:role()==='vedouci'?J.map(j=>({job:j.id,pokyn:''})):[],postup:Object.fromEntries(J.map(j=>[j.id,P[j.id]||{procento:40,verze:1}])),
     zadosti:(db.zadosti||[]).filter(z=>z.member===m.id)}}
 const radek=(id,p,m)=>({id,member_id:m,date:p.datum,job_id:p.job,kind:p.druh,time_from:p.od||null,time_to:p.do||null,break_min:p.pauza,km:p.km,note:p.poznamka,photos:p.fotky});
+const ulozVazby=(id,z)=>{if(z)(db.vazby=db.vazby||{})[id]={...z.fotky,...(z.poznamka?{'':z.poznamka}:{})}};
 const RPC={
+  doch_zarizeni:({p_entry,p})=>ulozVazby(p_entry,p),
   doch_prehled:()=>prehled(),
   doch_podani:({p})=>{
     const stary=db.entries.find(e=>e.id===p.id);if(stary)return{opakovane:true,zaznam:stary};
     if(role()!=='jednatel'&&(locked(p.datum)||p.datum<den(-7)))throw Object.assign(new Error('Lhůta 7 dní skončila.'),{hint:'ZADOST'});
-    let z=null;if(p.od||p.poznamka||p.fotky.length){z=guard({created_at:new Date().toISOString(),...radek(p.id,p,me().id),status:lead()?'approved':'pending'},null);db.entries.push(z)}
+    let z=null;if(p.od||p.poznamka||p.fotky.length){z=guard({created_at:new Date().toISOString(),...radek(p.id,p,me().id),status:lead()?'approved':'pending'},null);db.entries.push(z);ulozVazby(p.id,p.zarizeni)}
     if(p.postup!=null)db.postup[p.job]={procento:p.postup,verze:Date.now()};
     return{opakovane:false,zaznam:z,postup:p.postup!=null?'platny':null}},
   doch_zadost:({p})=>{(db.zadosti=db.zadosti||[]).unshift({id:p.id,member:me().id,job:p.job,popis:p.popis||'',datum:p.datum,stav:'ceka',odpoved:'',duvod:p.duvod});return p.id},

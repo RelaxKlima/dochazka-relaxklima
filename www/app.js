@@ -25,7 +25,7 @@ let me=null,role='monter',email='';
 let members={},jobs={},locks={},entries=new Map(),loaded=false,loading=false;
 let photos=[],uploading=0,curHours=0,kind=ls.get('kind','Montáž'),editing=null,editingJob=null,editingMember=null,view='zapis';
 const urls=new Map();
-let crm=null,podani=uuid(),vyjezd=null,postup=null; // údaje z CRM; null = CRM ještě neběží a aplikace funguje postaru
+let fotoZar={},posledniZar='',crm=null,podani=uuid(),vyjezd=null,postup=null; // údaje z CRM; null = CRM ještě neběží a aplikace funguje postaru
 const lead=()=>role!=='monter';
 const boss=()=>role==='jednatel';
 
@@ -111,7 +111,13 @@ async function fetchUrls(){
 }
 const imgTag=(p,i,cls='')=>{const u=photoUrl(p);return u?`<img src="${esc(u)}" alt="Fotka ${i+1}" loading="lazy">`:`<span class="note" style="font-size:12px;display:grid;place-items:center;height:100%">…</span>`};
 const thumbs=e=>{const p=pics(e);return p.length?`<div class="thumbs">${p.map((x,i)=>{const u=photoUrl(x);return `<a ${u?`href="${esc(u)}" target="_blank" rel="noopener"`:''}>${imgTag(x,i)}</a>`}).join('')}</div>`:''};
-function renderPhotos(){$('#fPhotos').innerHTML=photos.map((p,i)=>`<span class="ph">${imgTag(p,i)}<button type="button" class="x" data-rm="${i}" aria-label="Odebrat fotku">×</button></span>`).join('')+(uploading?`<span class="ph" style="display:grid;place-items:center;font-size:13px">nahrávám…</span>`:'')}
+// Zařízení zakázky: výběr je nepovinný, bez něj patří fotka i poznámka k celé zakázce
+const zarizeni=()=>crm?.zarizeni?.[F.job.value]||[];
+const zarOpt=v=>'<option value="">Celá zakázka</option>'+zarizeni().map(z=>`<option value="${esc(z.id)}"${z.id===v?' selected':''}>${esc(z.nazev||'Bez popisu')}</option>`).join('');
+function renderZarizeni(){const l=zarizeni(),n=$('#fNoteZar'),v=n.value;$('#noteZarBox').hidden=!l.length;n.innerHTML=zarOpt(v);renderPhotos()}
+const vazby=()=>zarizeni().length?{poznamka:$('#fNoteZar').value||null,fotky:Object.fromEntries(photos.filter(p=>zarizeni().some(z=>z.id===fotoZar[p])).map(p=>[p,fotoZar[p]]))}:undefined;
+function renderPhotos(){$('#fPhotos').innerHTML=photos.map((p,i)=>`<span class="fz"><span class="ph">${imgTag(p,i)}<button type="button" class="x" data-rm="${i}" aria-label="Odebrat fotku">×</button></span>${zarizeni().length?`<select data-fz="${esc(p)}" aria-label="Zařízení na fotce ${i+1}">${zarOpt(fotoZar[p])}</select>`:''}</span>`).join('')+(uploading?`<span class="ph" style="display:grid;place-items:center;font-size:13px">nahrávám…</span>`:'')}
+$('#fPhotos').addEventListener('change',e=>{const p=e.target.dataset.fz;if(p){fotoZar[p]=posledniZar=e.target.value;uloz()}});
 $('#fPhotos').addEventListener('click',e=>{const b=e.target.closest('[data-rm]');if(b){photos.splice(+b.dataset.rm,1);renderPhotos();uloz()}});
 async function shrink(file){
  try{const bmp=await createImageBitmap(file,{imageOrientation:'from-image'});const k=Math.min(1,1600/Math.max(bmp.width,bmp.height));
@@ -123,7 +129,7 @@ $('#fFiles').addEventListener('change',async e=>{
  const owner=editing?.uid||me.id;
  uploading+=files.length;renderPhotos();$('#fSave').disabled=true;$('#fUpNote').textContent='';
  for(const f of files){
-  try{const b=await shrink(f);const path=`${owner}/${uuid()}.jpg`;const {error}=await sb.storage.from('photos').upload(path,b,{contentType:'image/jpeg',upsert:false});if(error)throw error;photos.push(path);uloz()}
+  try{const b=await shrink(f);const path=`${owner}/${uuid()}.jpg`;const {error}=await sb.storage.from('photos').upload(path,b,{contentType:'image/jpeg',upsert:false});if(error)throw error;photos.push(path);fotoZar[path]=posledniZar;uloz()}
   catch(err){$('#fUpNote').textContent='Fotku se nepodařilo nahrát: '+errText(err)}
   uploading--;renderPhotos();
  }
@@ -165,7 +171,7 @@ function renderJobCrm(){
  $('#jinaBox').hidden=F.job.value!==JINA;
  const j=F.job.value,v=kDatu(d).find(x=>x.job===j),p=[...new Set([v?.pokyn||crm.prideleno.find(x=>x.job===j)?.pokyn,v?.pokyn_vyjezdu].filter(Boolean))].join('\n');
  $('#fPokyn').hidden=!p;$('#fPokyn').textContent=p;
- renderPostup();
+ renderPostup();renderZarizeni();
 }
 // Posuvník ukazuje platné procento. Odešle se, jen když s ním člověk pohne.
 function renderPostup(){
@@ -178,13 +184,13 @@ $('#fPostup').addEventListener('input',()=>{if(!postup)return;postup.hodnota=+$(
 F.job.addEventListener('change',()=>{if(crm){vyjezd=null;renderJobCrm()}});
 // Rozepsaný zápis zůstane v telefonu, dokud se neodešle
 const klic=()=>'rozepsane-'+me.id;
-function uloz(){if(!crm||!me||editing)return;ls.set(klic(),{podani,vyjezd,mode,kind,date:F.date.value,job:F.job.value,jina:$('#fJina').value,from:F.from.value,to:F.to.value,brk:F.brk.value,km:F.km.value,note:F.note.value,photos,postup})}
+function uloz(){if(!crm||!me||editing)return;ls.set(klic(),{podani,vyjezd,mode,kind,date:F.date.value,job:F.job.value,jina:$('#fJina').value,from:F.from.value,to:F.to.value,brk:F.brk.value,km:F.km.value,note:F.note.value,photos,postup,fotoZar,noteZar:$('#fNoteZar').value})}
 const zahod=()=>{if(me)ls.set(klic(),null)};
 function obnov(){
  const r=ls.get(klic(),null);if(!crm||!r||!(r.note||r.from||r.to||r.km||r.photos?.length||r.postup?.zmena))return;
  podani=r.podani;vyjezd=r.vyjezd;kind=r.kind;F.date.value=r.date;renderKinds();setMode(r.mode);
  $('#fJina').value=r.jina||'';renderJobCrm();if([...F.job.options].some(o=>o.value===r.job))F.job.value=r.job;
- setSel(F.from,r.from);setSel(F.to,r.to);setSel(F.brk,r.brk);F.km.value=r.km;F.note.value=r.note;photos=r.photos||[];postup=r.postup;renderPhotos();calc();renderJobCrm();toast('Vrátili jsme rozepsaný záznam.');
+ setSel(F.from,r.from);setSel(F.to,r.to);setSel(F.brk,r.brk);F.km.value=r.km;F.note.value=r.note;photos=r.photos||[];fotoZar=r.fotoZar||{};postup=r.postup;calc();renderJobCrm();$('#fNoteZar').value=r.noteZar||'';toast('Vrátili jsme rozepsaný záznam.');
 }
 $('#f').addEventListener('input',uloz);$('#f').addEventListener('change',uloz);
 let mode='time';
@@ -194,9 +200,9 @@ function setMode(m){mode=m;document.querySelectorAll('#fMode [data-mode]').forEa
  if(!editing)$('#fSave').textContent=m==='note'?'Uložit fotky a poznámku':'Uložit záznam'}
 $('#fMode').addEventListener('click',e=>{const b=e.target.closest('[data-mode]');if(b){setMode(b.dataset.mode);uloz()}});
 function resetForm(){const novy=!editing;editing=null;$('#fTitle').textContent='Nový záznam';$('#fCancel').hidden=true;$('#fSave').textContent='Uložit záznam';$('#fRet').hidden=true;
- F.from.value=F.to.value=F.km.value=F.note.value='';F.brk.value='0';photos=[];renderPhotos();$('#fUpNote').textContent='';podani=uuid();vyjezd=postup=null;$('#fJina').value='';if(crm&&novy)zahod();setMode(mode);calc();render()}
+ F.from.value=F.to.value=F.km.value=F.note.value='';F.brk.value='0';photos=[];renderPhotos();$('#fUpNote').textContent='';podani=uuid();vyjezd=postup=null;$('#fJina').value='';fotoZar={};posledniZar='';$('#fNoteZar').value='';if(crm&&novy)zahod();setMode(mode);calc();render()}
 $('#fCancel').onclick=()=>{resetForm();if(crm)obnov()};
-const naServer=en=>({job:en.job,datum:en.date,druh:en.kind,od:en.from,do:en.to,pauza:en.brk,km:en.km,poznamka:en.note,fotky:en.photos});
+const naServer=en=>({job:en.job,datum:en.date,druh:en.kind,od:en.from,do:en.to,pauza:en.brk,km:en.km,poznamka:en.note,fotky:en.photos,zarizeni:vazby()});
 const stejne=(a,b)=>['date','job','from','to','brk','km','note'].every(k=>a[k]===b[k])&&JSON.stringify(a.photos)===JSON.stringify(b.photos);
 async function zadost(p,proc){
  const d=await askRet('Poslat žádost jednateli',(proc?proc+' ':'')+'Napište, proč je změna potřeba.','Poslat žádost');if(!d)return false;
@@ -207,11 +213,11 @@ async function ulozCrm(en){
  if(editing){
   if(boss()&&(editing.uid!==me.id||locked(editing.date)||locked(en.date))){
    const d=await askRet('Oprava výkazu','Důvod opravy (zůstane v historii)','Uložit opravu');if(!d)return false;
-   const x=fromRow(await rpc('doch_oprava',{p_entry:editing.id,p_data:p,p_reason:d}));entries.set(x.id,x);toast('Výkaz opraven');return true;
+   const x=fromRow(await rpc('doch_oprava',{p_entry:editing.id,p_data:editing.uid===me.id?p:{...p,zarizeni:undefined},p_reason:d}));entries.set(x.id,x);toast('Výkaz opraven');return true;
   }
   const z={...p,id:podani,zaznam:editing.id};
   if(!canModify(editing))return zadost(z);
-  try{const {id,member_id,...pole}=toRow(en);await patchEntry(editing,pole);toast('Záznam upraven');return true}
+  try{const {id,member_id,...pole}=toRow(en);await patchEntry(editing,pole);if(p.zarizeni)await rpc('doch_zarizeni',{p_entry:editing.id,p:p.zarizeni});toast('Záznam upraven');return true}
   catch(e){if(e.hint!=='ZADOST')throw e;return zadost(z,e.message)}
  }
  const z={...p,id:podani,vyjezd,...post};
@@ -264,13 +270,13 @@ function startEdit(en){
  if(crm&&!editing)uloz();
  editing=en;podani=uuid();postup=null;location.hash='zapis';$('#fTitle').textContent='Úprava záznamu'+(en.uid!==me.id?' – '+personName(en.uid):'');$('#fCancel').hidden=false;$('#fSave').textContent='Uložit změny';
  const r=$('#fRet');r.hidden=status(en)!=='returned';r.textContent='Vráceno k opravě: '+(en.retMsg||'');
- F.date.value=en.date;renderJobSelect();setSel(F.job,en.job);setMode(isNote(en)?'note':'time');if(!isNote(en)){kind=en.kind||kind;renderKinds()}setSel(F.from,en.from);setSel(F.to,en.to);setSel(F.brk,String(en.brk||0));F.km.value=en.km||'';F.note.value=en.note||'';photos=pics(en).slice();renderPhotos();calc();
+ F.date.value=en.date;renderJobSelect();setSel(F.job,en.job);setMode(isNote(en)?'note':'time');if(!isNote(en)){kind=en.kind||kind;renderKinds()}setSel(F.from,en.from);setSel(F.to,en.to);setSel(F.brk,String(en.brk||0));F.km.value=en.km||'';F.note.value=en.note||'';photos=pics(en).slice();fotoZar={...(crm?.vazby?.[en.id]||{})};renderPhotos();calc();if(crm){renderJobCrm();$('#fNoteZar').value=fotoZar['']||''}
  window.scrollTo({top:0,behavior:'smooth'});
 }
 async function delEntry(en){
  if(crm&&(!canModify(en)||(boss()&&(en.uid!==me.id||locked(en.date))))){
   try{
-   if(!boss()){await zadost({...naServer(en),id:uuid(),zaznam:en.id,smazat:true});return loadAll()}
+   if(!boss()){await zadost({...naServer(en),zarizeni:undefined,id:uuid(),zaznam:en.id,smazat:true});return loadAll()}
    const d=await askRet('Smazat výkaz','Důvod smazání (zůstane v historii)','Smazat');if(!d)return;
    await rpc('doch_oprava',{p_entry:en.id,p_data:null,p_reason:d});entries.delete(en.id);toast('Smazáno');render();
   }catch(e){toast('Nepovedlo se: '+errText(e))}

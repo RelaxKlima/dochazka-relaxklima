@@ -133,3 +133,4 @@ main{padding-bottom:calc(60px + env(safe-area-inset-bottom))}
 .pokyn{margin:8px 0 0;padding:8px 12px;border-inline-start:4px solid var(--cyan);background:var(--soft);border-radius:6px;white-space:pre-line;font-size:15px}
 .ent.zrus b,.ent.zrus small{text-decoration:line-through}
 #fPostup{width:100%;padding:0;accent-color:var(--cyan)}
+.fz{display:grid;gap:4px;width:104px}.fz select{min-height:40px;padding:4px 6px;font-size:13px}
