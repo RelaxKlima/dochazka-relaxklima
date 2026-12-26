@@ -23,7 +23,7 @@ const sb=window.supabase.createClient(CFG.supabaseUrl,CFG.supabaseAnonKey,{auth:
 /* ---------- state ---------- */
 let me=null,role='monter',email='';
 let members={},jobs={},locks={},entries=new Map(),loaded=false,loading=false;
-let photos=[],uploading=0,curHours=0,kind=ls.get('kind','Montáž'),editing=null,editingJob=null,editingMember=null,view='zapis';
+let photos=[],uploading=0,curHours=0,kind=ls.get('kind','Montáž'),editing=null,editingMember=null,view='zapis';
 const urls=new Map();
 let fotoZar={},posledniZar='',crm=null,podani=uuid(),vyjezd=null,postup=null; // údaje z CRM; null = CRM ještě neběží a aplikace funguje postaru
 const lead=()=>role!=='monter';
@@ -328,7 +328,7 @@ function renderZapis(){
  const list=myRecent(),byDay={};list.forEach(e=>(byDay[e.date]=byDay[e.date]||[]).push(e));
  const ret=list.filter(e=>status(e)==='returned').length;
  const noJobs=!crm&&!Object.values(jobs).some(j=>j.active!==false);
- $('#mine').innerHTML=(ret?`<div class="banner" style="margin-top:10px">Máte ${ret} ${ret==1?'záznam vrácený':'záznamy vrácené'} k opravě. Opravte ho přes „Upravit“.</div>`:'')+(noJobs&&loaded?`<div class="empty">Zatím tu nejsou žádné aktivní zakázky. ${lead()?'<a href="#zakazky">Založte první zakázku</a>.':'Požádejte vedoucího o jejich založení.'}</div>`:'')+
+ $('#mine').innerHTML=(ret?`<div class="banner" style="margin-top:10px">Máte ${ret} ${ret==1?'záznam vrácený':'záznamy vrácené'} k opravě. Opravte ho přes „Upravit“.</div>`:'')+(noJobs&&loaded?`<div class="empty">Zatím tu nejsou žádné aktivní zakázky. ${lead()?'<a href="crm/">Založte první zakázku v CRM</a>.':'Požádejte vedoucího o jejich založení.'}</div>`:'')+
   (list.length?Object.keys(byDay).map(d=>`<div class="day"><h3>${esc(fmtD(d))}<span>${timed(byDay[d]).length?fmtH(sum(byDay[d]))+' h':''}</span></h3>${byDay[d].map(e=>entryHtml(e)).join('')}</div>`).join(''):(noJobs||!loaded?'':`<div class="empty">Za posledních 14 dní nemáte žádný záznam.</div>`));
 }
 
@@ -426,45 +426,22 @@ async function exportRows(rows,base){
 $('#rExport').addEventListener('click',()=>{const pr=period(),j=$('#rJob').value,p=role==='monter'?me.id:$('#rPerson').value;exportRows(reportRows(),'vykaz-'+(pr.ym||(pr.from.startsWith('0000')?'vse':pr.from+'_'+pr.to))+(j&&jobs[j]?.code?'-'+jobs[j].code:'')+(p?'-'+personName(p):''))});
 
 /* ---------- jobs ---------- */
-const J={code:$('#jCode'),client:$('#jClient'),name:$('#jName'),addr:$('#jAddr'),ext:$('#jExt')};
-function resetJob(){editingJob=null;$('#jTitle').textContent='Nová zakázka';$('#jCancel').hidden=true;Object.values(J).forEach(i=>i.value='')}
-$('#jCancel').onclick=resetJob;
-const jobRow=o=>({code:String(o.code||'').trim().slice(0,40),name:String(o.name||o.code||'').trim().slice(0,160),client:String(o.client||'').trim().slice(0,120),addr:String(o.addr||'').trim().slice(0,200),ext:String(o.ext||'').trim().slice(0,60)});
 async function saveJob(id,row){
- const q=id?sb.from('jobs').update(row).eq('id',id):sb.from('jobs').insert(row);
- const {data,error}=await q.select().single();if(error)throw error;jobs[data.id]=data;
+ const {data,error}=await sb.from('jobs').update(row).eq('id',id).select().single();if(error)throw error;jobs[data.id]=data;
 }
-$('#j').addEventListener('submit',async e=>{
- e.preventDefault();if(!J.name.value.trim())return;
- try{await saveJob(editingJob,jobRow({code:J.code.value,client:J.client.value,name:J.name.value,addr:J.addr.value,ext:J.ext.value}));toast(editingJob?'Zakázka upravena':'Zakázka založena');resetJob();render()}
- catch(err){toast(/duplicate|unique/i.test(err.message)?'Zakázka s tímto číslem už existuje.':'Uložení zakázky se nepovedlo: '+errText(err))}
-});
-$('#jImport').addEventListener('click',async()=>{
- const lines=$('#jPaste').value.split(/\r?\n/).map(l=>l.split('\t').map(x=>x.trim())).filter(c=>c.some(Boolean)&&(c[1]||c[0]));
- if(!lines.length)return toast('Nic k načtení.');
- const byCode={};for(const [id,j] of Object.entries(jobs))if(j.code)byCode[j.code.toLowerCase()]=id;
- let n=0;for(const [code='',name='',client='',addr='',ext=''] of lines){
-  if(/^(č|c)íslo/i.test(code))continue;
-  try{await saveJob(code&&byCode[code.toLowerCase()],{...jobRow({code,name,client,addr,ext}),...(code&&byCode[code.toLowerCase()]?{}:{src:'import'})});n++;const id=Object.keys(jobs).find(k=>jobs[k].code===code.slice(0,40));if(code&&id)byCode[code.toLowerCase()]=id}
-  catch(e){toast('Část zakázek se nepodařilo uložit: '+errText(e));break}
- }
- if(n){$('#jPaste').value='';toast('Načteno zakázek: '+n);render()}
-});
 $('#jSearch').addEventListener('input',render);$('#jShowOff').addEventListener('change',render);
 $('#jobs').addEventListener('click',async e=>{
  const b=e.target.closest('button');if(!b)return;const id=b.dataset.id,j=jobs[id];if(!j)return;
- if(b.dataset.a==='edit'){editingJob=id;$('#jTitle').textContent='Úprava zakázky';$('#jCancel').hidden=false;for(const k in J)J[k].value=j[k]||'';window.scrollTo({top:0,behavior:'smooth'})}
  if(b.dataset.a==='show'){$('#rPeriod').value='all';$('#rPerson').value='';$('#rStatus').value='';location.hash='prehled';renderPrehled();$('#rJob').value=id;render();window.scrollTo({top:0});return}
  if(b.dataset.a==='xls')exportRows(timed(all()).filter(e=>e.job===id).sort(byDate),'zakazka-'+(j.code||j.name));
  if(b.dataset.a==='toggle'){try{await saveJob(id,{active:j.active===false});render()}catch(err){toast('Změna se nepovedla: '+errText(err))}}
 });
 function renderZakazky(){
- $('#jCrm').hidden=!crm;
  const s=$('#jSearch').value.trim().toLowerCase(),off=$('#jShowOff').checked,ym=today().slice(0,7),hrs={};
  all().filter(e=>e.date.startsWith(ym)).forEach(e=>hrs[e.job]=(hrs[e.job]||0)+(+e.hours||0));
  const list=Object.entries(jobs).filter(([id,j])=>(off||j.active!==false)&&(!s||[j.code,j.name,j.client,j.addr,j.ext].join(' ').toLowerCase().includes(s))).sort((a,b)=>(b[1].created_at||'').localeCompare(a[1].created_at||'')||(a[1].code||'').localeCompare(b[1].code||''));
  const btn=(a,id,t)=>`<button class="btn ghost small" type="button" data-a="${a}" data-id="${esc(id)}">${t}</button>`;
- $('#jobs').innerHTML=list.length?list.map(([id,j])=>`<div class="job ${j.active===false?'off':''}"><div>${j.code?`<span class="code">${esc(j.code)}</span> · `:''}<b>${esc(j.name)}</b><small class="note" style="display:block">${esc([j.client,j.addr,j.ext?'RAYNET '+j.ext:''].filter(Boolean).join(' · '))}${j.active===false?' · uzavřená':''}</small></div><div class="calc">${fmtH(hrs[id]||0)} h<small class="note" style="display:block;font-weight:400">tento měsíc</small></div><div class="ops">${btn('show',id,'Zobrazit záznamy')}${btn('xls',id,'Export do Excelu')}${crm&&isRK(j)?'':btn('edit',id,'Upravit')+btn('toggle',id,j.active===false?'Znovu otevřít':'Uzavřít')}</div></div>`).join(''):`<div class="empty">${Object.keys(jobs).length?'Nic nenalezeno.':'Zatím žádné zakázky. Založte první vlevo.'}</div>`;
+ $('#jobs').innerHTML=list.length?list.map(([id,j])=>`<div class="job ${j.active===false?'off':''}"><div>${j.code?`<span class="code">${esc(j.code)}</span> · `:''}<b>${esc(j.name)}</b><small class="note" style="display:block">${esc([j.client,j.addr,j.ext?'RAYNET '+j.ext:''].filter(Boolean).join(' · '))}${j.active===false?' · uzavřená':''}</small></div><div class="calc">${fmtH(hrs[id]||0)} h<small class="note" style="display:block;font-weight:400">tento měsíc</small></div><div class="ops">${btn('show',id,'Zobrazit záznamy')}${btn('xls',id,'Export do Excelu')}${crm&&isRK(j)?'':btn('toggle',id,j.active===false?'Znovu otevřít':'Uzavřít')}</div></div>`).join(''):`<div class="empty">${Object.keys(jobs).length?'Nic nenalezeno.':'Zatím žádné zakázky. Založte první v CRM.'}</div>`;
 }
 
 /* ---------- people ---------- */

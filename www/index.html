@@ -172,34 +172,12 @@
  </section>
 
  <section id="v-zakazky" hidden>
-  <div class="grid two">
-   <form id="j" class="card lift" autocomplete="off">
-    <h2 id="jTitle">Nová zakázka</h2>
-    <p class="note" id="jCrm" hidden>Zakázky s číslem RK se zakládají a mění v CRM. Tady jen interní, například ADM nebo SKOL.</p>
-    <div class="row">
-     <div><label for="jCode">Číslo zakázky</label><input id="jCode" placeholder="např. Z-2026-041"></div>
-     <div><label for="jClient">Zákazník</label><input id="jClient"></div>
-    </div>
-    <label for="jName">Název / popis</label><input id="jName" required placeholder="např. Montáž 3× split, kanceláře">
-    <label for="jAddr">Adresa</label><input id="jAddr">
-    <label for="jExt">ID projektu v RAYNETu (nepovinné)</label><input id="jExt" placeholder="vyplní se samo po napojení CRM">
-    <div class="actions">
-     <button class="btn" type="submit">Uložit zakázku</button>
-     <button class="btn ghost" id="jCancel" type="button" hidden>Zrušit úpravu</button>
-    </div>
-    <details style="margin-top:20px">
-     <summary style="cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center">Vložit více zakázek najednou z Excelu</summary>
-     <p class="note">V Excelu označte řádky se sloupci <b>číslo zakázky, název, zákazník, adresa</b> a případně <b>ID v RAYNETu</b> (v tomto pořadí), zkopírujte a vložte sem. Zakázky se stejným číslem se aktualizují.</p>
-     <textarea id="jPaste" rows="5" aria-label="Vložené zakázky z Excelu"></textarea>
-     <div class="actions"><button class="btn ghost" id="jImport" type="button">Načíst zakázky</button></div>
-    </details>
-   </form>
-   <div class="card">
-    <h2>Seznam zakázek</h2>
-    <div class="actions" style="margin-top:8px"><input id="jSearch" type="search" placeholder="Hledat zakázku…" aria-label="Hledat zakázku"></div>
-    <label style="display:flex;gap:8px;align-items:center;font-weight:400"><input id="jShowOff" type="checkbox" style="width:auto;min-height:0"> Zobrazit i uzavřené</label>
-    <div id="jobs"></div>
-   </div>
+  <div class="card lift">
+   <h2>Seznam zakázek</h2>
+   <p class="note">Nové zakázky se zakládají a jejich údaje mění v <a href="crm/">CRM</a>.</p>
+   <div class="actions" style="margin-top:8px"><input id="jSearch" type="search" placeholder="Hledat zakázku…" aria-label="Hledat zakázku"></div>
+   <label style="display:flex;gap:8px;align-items:center;font-weight:400"><input id="jShowOff" type="checkbox" style="width:auto;min-height:0"> Zobrazit i uzavřené</label>
+   <div id="jobs"></div>
   </div>
  </section>
 
@@ -226,7 +204,7 @@
       <tr><td>Upravit svůj záznam</td><td>do schválení</td><td>ano</td><td>ano</td></tr>
       <tr><td>Vidět záznamy ostatních</td><td>ne</td><td id="roleVed">ano</td><td>ano</td></tr>
       <tr><td>Schvalovat a vracet záznamy</td><td>ne</td><td>ano</td><td>ano</td></tr>
-      <tr><td>Spravovat zakázky</td><td>ne</td><td id="roleZak">ano</td><td>ano</td></tr>
+      <tr><td>Uzavírat zakázky</td><td>ne</td><td id="roleZak">ano</td><td>ano</td></tr>
       <tr><td>Uzamknout měsíc, spravovat lidi</td><td>ne</td><td>ne</td><td>ano</td></tr>
      </tbody></table></div>
     </div>
@@ -242,6 +220,6 @@
 
 <script src="config.js?v=3"></script>
 <script src="vendor/supabase.js"></script>
-<script src="app.js?v=8"></script>
+<script src="app.js?v=9"></script>
 </body>
 </html>
