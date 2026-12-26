@@ -49,7 +49,7 @@ Lidi přidává jednatel přímo v aplikaci v záložce **Lidé**: zadá e-mail,
 | Upravit svůj záznam | do schválení | ano | ano |
 | Vidět záznamy ostatních | ne | ano | ano |
 | Schvalovat a vracet záznamy | ne | ano | ano |
-| Spravovat zakázky | ne | ano | ano |
+| Uzavírat zakázky (zakládají se v CRM) | ne | ano | ano |
 | Uzamknout měsíc, spravovat lidi | ne | ne | ano |
 
 Pravidla hlídá přímo databáze, takže je nejde obejít ani mimo aplikaci. Kdo není v seznamu lidí, po přihlášení nevidí nic.
