@@ -23,7 +23,7 @@ const sb=window.supabase.createClient(CFG.supabaseUrl,CFG.supabaseAnonKey,{auth:
 /* ---------- state ---------- */
 let me=null,role='monter',email='';
 let members={},jobs={},locks={},entries=new Map(),loaded=false,loading=false;
-let slozky={};       // odkazy na složky mých zakázek na SharePointu
+let slozky=[];       // moje zakázky, jejichž složku si smím prohlédnout
 let povolene=null;   // zakázky, které smím vybrat k zápisu; null = všechny
 let photos=[],uploading=0,curHours=0,kind=ls.get('kind','Montáž'),editing=null,editingMember=null,view='zapis';
 const urls=new Map();
@@ -49,9 +49,28 @@ async function loadPovolene(){
  if(error){if(error.code==='PGRST202')return null;throw error}
  return data?new Set(data):null;
 }
-/* Odkaz je jen doplněk: když se nenačte, docházka jede dál. */
-async function loadSlozky(){try{const {data,error}=await sb.rpc('doch_slozky');return error?{}:data||{}}catch{return{}}}
-function renderSlozka(){const u=slozky[$('#fJob').value],p=$('#fSlozka');p.hidden=!/^https:\/\//.test(u||'');if(!p.hidden)p.firstElementChild.href=u}
+/* Složka zakázky ze SharePointu, jen pro čtení. Je to doplněk: když se nenačte, docházka jede dál. */
+async function loadSlozky(){try{const {data,error}=await sb.rpc('doch_slozky');return !error&&Array.isArray(data)?data:[]}catch{return[]}}
+const renderSlozka=()=>{$('#fSlozka').hidden=!slozky.includes($('#fJob').value)};
+let cesta=[],sTah=0;
+const velikost=b=>b>=1e6?(b/1e6).toLocaleString('cs-CZ',{maximumFractionDigits:1})+' MB':Math.max(1,Math.round(b/1e3))+' kB';
+async function otevriSlozku(){
+ const tah=++sTah,job=cesta[0].job,tady=cesta.at(-1),stav=$('#sStav');
+ $('#sCesta').innerHTML=cesta.map((c,i)=>i===cesta.length-1?`<b>${esc(c.nazev)}</b>`:`<button type="button" data-krok="${i}">${esc(c.nazev)}</button> / `).join('');
+ $('#sList').innerHTML='';stav.hidden=false;stav.textContent='Načítám…';
+ let d,chyba='';
+ try{const r=await sb.functions.invoke('slozka',{body:{zakazka:job,...(tady.id?{slozka:tady.id}:{})}});d=r.data;
+  if(r.error)chyba=(await r.error.context?.json?.().catch(()=>null))?.chyba||(navigator.onLine?'Složku se nepodařilo načíst, zkuste to za chvíli.':'Nejste připojení k internetu.')}
+ catch(e){chyba=errText(e)}
+ if(tah!==sTah)return;
+ if(chyba||!Array.isArray(d?.polozky)){stav.textContent=chyba||'Složku se nepodařilo načíst, zkuste to za chvíli.';return}
+ stav.hidden=!!d.polozky.length&&!d.neuplne;stav.textContent=d.polozky.length?'Složka je velká, ukazuje se jen část.':'Složka je prázdná.';
+ const web=u=>/^(https:|data:image\/)/.test(u||'')?esc(u):'';
+ $('#sList').innerHTML=d.polozky.map(p=>{
+  if(p.slozka)return `<button type="button" class="sp" data-sid="${esc(p.id)}" data-nazev="${esc(p.nazev)}"><span class="si" aria-hidden="true">📁</span><b>${esc(p.nazev)}</b></button>`;
+  const foto=p.foto&&web(p.nahled),u=foto&&web(p.velky)||web(p.odkaz);
+  return `<a class="sp" ${u?`href="${u}" target="_blank" rel="noopener noreferrer"`:''}><span class="si" aria-hidden="true">${foto?`<img src="${foto}" alt="" loading="lazy">`:'📄'}</span><span><b>${esc(p.nazev)}</b><small>${velikost(p.velikost)}</small></span></a>`}).join('');
+}
 async function loadAll(){
  if(loading)return;loading=true;
  try{
@@ -173,6 +192,13 @@ function renderJobSelect(oprava){
  renderSlozka();
 }
 F.job.addEventListener('change',renderSlozka);
+$('#sOpen').addEventListener('click',()=>{const j=F.job.value;cesta=[{job:j,nazev:jobs[j]?.code||'Složka zakázky'}];$('#dlgSlozka').showModal();otevriSlozku()});
+$('#dlgSlozka').addEventListener('click',e=>{
+ const k=e.target.closest('[data-krok]'),p=e.target.closest('[data-sid]');
+ if(k){cesta=cesta.slice(0,+k.dataset.krok+1);otevriSlozku()}
+ else if(p){cesta.push({id:p.dataset.sid,nazev:p.dataset.nazev});otevriSlozku()}
+ else if(e.target.closest('#sZavrit'))$('#dlgSlozka').close()});
+$('#dlgSlozka').addEventListener('close',()=>{sTah++;$('#sList').innerHTML=''});
 const JINA='__jina';
 function renderJobCrm(){
  const d=F.date.value||today(),cur=F.job.value,opt=id=>`<option value="${esc(id)}">${esc(jobLabel(id))}</option>`,byName=(a,b)=>jobLabel(a).localeCompare(jobLabel(b),'cs');
