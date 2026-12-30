@@ -87,6 +87,7 @@ const ulozVazby=(id,z)=>{if(z)(db.vazby=db.vazby||{})[id]={...z.fotky,...(z.pozn
 const RPC={
   doch_zarizeni:({p_entry,p})=>ulozVazby(p_entry,p),
   doch_prehled:()=>prehled(),
+  doch_zakazky:()=>null,
   doch_podani:({p})=>{
     const stary=db.entries.find(e=>e.id===p.id);if(stary)return{opakovane:true,zaznam:stary};
     if(role()!=='jednatel'&&(locked(p.datum)||p.datum<den(-7)))throw Object.assign(new Error('Lhůta 7 dní skončila.'),{hint:'ZADOST'});
