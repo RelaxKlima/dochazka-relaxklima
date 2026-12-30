@@ -23,6 +23,7 @@ const sb=window.supabase.createClient(CFG.supabaseUrl,CFG.supabaseAnonKey,{auth:
 /* ---------- state ---------- */
 let me=null,role='monter',email='';
 let members={},jobs={},locks={},entries=new Map(),loaded=false,loading=false;
+let slozky={};       // odkazy na složky mých zakázek na SharePointu
 let povolene=null;   // zakázky, které smím vybrat k zápisu; null = všechny
 let photos=[],uploading=0,curHours=0,kind=ls.get('kind','Montáž'),editing=null,editingMember=null,view='zapis';
 const urls=new Map();
@@ -48,18 +49,22 @@ async function loadPovolene(){
  if(error){if(error.code==='PGRST202')return null;throw error}
  return data?new Set(data):null;
 }
+/* Odkaz je jen doplněk: když se nenačte, docházka jede dál. */
+async function loadSlozky(){try{const {data,error}=await sb.rpc('doch_slozky');return error?{}:data||{}}catch{return{}}}
+function renderSlozka(){const u=slozky[$('#fJob').value],p=$('#fSlozka');p.hidden=!/^https:\/\//.test(u||'');if(!p.hidden)p.firstElementChild.href=u}
 async function loadAll(){
  if(loading)return;loading=true;
  try{
-  const [p,c,m,j,l,e]=await Promise.all([
+  const [p,sl,c,m,j,l,e]=await Promise.all([
    loadPovolene(),
+   loadSlozky(),
    loadCrm(),
    pageAll(()=>sb.from('members').select('*').order('name')),
    pageAll(()=>sb.from('jobs').select('*').order('created_at')),
    pageAll(()=>sb.from('month_locks').select('*')),
    pageAll(()=>sb.from('entries').select('*').order('date'))]);
   members=Object.fromEntries(m.map(x=>[x.id,x]));jobs=Object.fromEntries(j.map(x=>[x.id,x]));locks=Object.fromEntries(l.map(x=>[x.ym,x]));
-  entries=new Map(e.map(r=>[r.id,fromRow(r)]));povolene=p;crm=c;loaded=true;banner('');
+  entries=new Map(e.map(r=>[r.id,fromRow(r)]));povolene=p;slozky=sl;crm=c;loaded=true;banner('');
  }catch(err){banner('Data se nepodařilo načíst: '+errText(err))}
  loading=false;render();
 }
@@ -165,7 +170,9 @@ function renderJobSelect(oprava){
  const act=Object.entries(jobs).filter(([id,j])=>id===vyb||(povolene?j.active!==false&&povolene.has(id):j.active!==false||id===cur)).sort((a,b)=>(a[1].code||a[1].name).localeCompare(b[1].code||b[1].name,'cs'));
  F.job.innerHTML='<option value="">Vyberte zakázku…</option>'+act.map(([id])=>`<option value="${esc(id)}">${esc(jobLabel(id))}</option>`).join('');
  if(cur&&jobs[cur])F.job.value=cur;
+ renderSlozka();
 }
+F.job.addEventListener('change',renderSlozka);
 const JINA='__jina';
 function renderJobCrm(){
  const d=F.date.value||today(),cur=F.job.value,opt=id=>`<option value="${esc(id)}">${esc(jobLabel(id))}</option>`,byName=(a,b)=>jobLabel(a).localeCompare(jobLabel(b),'cs');
@@ -179,7 +186,7 @@ function renderJobCrm(){
  $('#jinaBox').hidden=F.job.value!==JINA;
  const j=F.job.value,v=kDatu(d).find(x=>x.job===j),p=[...new Set([v?.pokyn||crm.prideleno.find(x=>x.job===j)?.pokyn,v?.pokyn_vyjezdu].filter(Boolean))].join('\n');
  $('#fPokyn').hidden=!p;$('#fPokyn').textContent=p;
- renderPostup();renderZarizeni();
+ renderPostup();renderZarizeni();renderSlozka();
 }
 // Posuvník ukazuje platné procento. Odešle se, jen když s ním člověk pohne.
 function renderPostup(){
