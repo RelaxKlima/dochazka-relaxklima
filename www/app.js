@@ -23,6 +23,7 @@ const sb=window.supabase.createClient(CFG.supabaseUrl,CFG.supabaseAnonKey,{auth:
 /* ---------- state ---------- */
 let me=null,role='monter',email='';
 let members={},jobs={},locks={},entries=new Map(),loaded=false,loading=false;
+let povolene=null;   // zakázky, které smím vybrat k zápisu; null = všechny
 let photos=[],uploading=0,curHours=0,kind=ls.get('kind','Montáž'),editing=null,editingMember=null,view='zapis';
 const urls=new Map();
 const lead=()=>role!=='monter';
@@ -40,16 +41,23 @@ const toRow=e=>({id:e.id,member_id:e.uid,date:e.date,job_id:e.job,kind:e.kind,ti
 
 /* ---------- loading ---------- */
 async function pageAll(q){const out=[];for(let i=0;;i+=1000){const {data,error}=await q().range(i,i+999);if(error)throw error;out.push(...data);if(data.length<1000)return out}}
+/* Kdo má přístup k zakázce, se zaškrtává v CRM na její kartě. */
+async function loadPovolene(){
+ const {data,error}=await sb.rpc('doch_zakazky');
+ if(error){if(error.code==='PGRST202')return null;throw error}
+ return data?new Set(data):null;
+}
 async function loadAll(){
  if(loading)return;loading=true;
  try{
-  const [m,j,l,e]=await Promise.all([
+  const [p,m,j,l,e]=await Promise.all([
+   loadPovolene(),
    pageAll(()=>sb.from('members').select('*').order('name')),
    pageAll(()=>sb.from('jobs').select('*').order('created_at')),
    pageAll(()=>sb.from('month_locks').select('*')),
    pageAll(()=>sb.from('entries').select('*').order('date'))]);
   members=Object.fromEntries(m.map(x=>[x.id,x]));jobs=Object.fromEntries(j.map(x=>[x.id,x]));locks=Object.fromEntries(l.map(x=>[x.ym,x]));
-  entries=new Map(e.map(r=>[r.id,fromRow(r)]));loaded=true;banner('');
+  entries=new Map(e.map(r=>[r.id,fromRow(r)]));povolene=p;loaded=true;banner('');
  }catch(err){banner('Data se nepodařilo načíst: '+errText(err))}
  loading=false;render();
 }
@@ -130,9 +138,9 @@ function calc(){const s=span({from:F.from.value,to:F.to.value});curHours=s?Math.
 ['from','to','brk'].forEach(k=>F[k].addEventListener('change',calc));
 F.date.addEventListener('change',render);
 document.querySelectorAll('[data-now]').forEach(b=>b.addEventListener('click',()=>{const d=new Date(),i=Math.round((d.getHours()*60+d.getMinutes())/15)%96;$('#'+b.dataset.now).value=SLOTS[i];calc()}));
-function renderJobSelect(){
- const cur=F.job.value||ls.get('job','');
- const act=Object.entries(jobs).filter(([id,j])=>j.active!==false||id===cur).sort((a,b)=>(a[1].code||a[1].name).localeCompare(b[1].code||b[1].name,'cs'));
+function renderJobSelect(oprava){
+ const vyb=oprava||F.job.value,cur=vyb||ls.get('job','');
+ const act=Object.entries(jobs).filter(([id,j])=>id===vyb||(povolene?j.active!==false&&povolene.has(id):j.active!==false||id===cur)).sort((a,b)=>(a[1].code||a[1].name).localeCompare(b[1].code||b[1].name,'cs'));
  F.job.innerHTML='<option value="">Vyberte zakázku…</option>'+act.map(([id])=>`<option value="${esc(id)}">${esc(jobLabel(id))}</option>`).join('');
  if(cur&&jobs[cur])F.job.value=cur;
 }
@@ -174,7 +182,7 @@ $('#f').addEventListener('submit',async e=>{
 function startEdit(en){
  editing=en;location.hash='zapis';$('#fTitle').textContent='Úprava záznamu'+(en.uid!==me.id?' – '+personName(en.uid):'');$('#fCancel').hidden=false;$('#fSave').textContent='Uložit změny';
  const r=$('#fRet');r.hidden=status(en)!=='returned';r.textContent='Vráceno k opravě: '+(en.retMsg||'');
- F.date.value=en.date;renderJobSelect();setSel(F.job,en.job);setMode(isNote(en)?'note':'time');if(!isNote(en)){kind=en.kind||kind;renderKinds()}setSel(F.from,en.from);setSel(F.to,en.to);setSel(F.brk,String(en.brk||0));F.km.value=en.km||'';F.note.value=en.note||'';photos=pics(en).slice();renderPhotos();calc();
+ F.date.value=en.date;renderJobSelect(en.job);setSel(F.job,en.job);setMode(isNote(en)?'note':'time');if(!isNote(en)){kind=en.kind||kind;renderKinds()}setSel(F.from,en.from);setSel(F.to,en.to);setSel(F.brk,String(en.brk||0));F.km.value=en.km||'';F.note.value=en.note||'';photos=pics(en).slice();renderPhotos();calc();
  window.scrollTo({top:0,behavior:'smooth'});
 }
 async function delEntry(en){if(await ask('Smazat záznam '+(isNote(en)?'(fotky a poznámka)':fmtH(en.hours)+' h')+' ze dne '+fmtD(en.date)+'?','Smazat',true)){try{await dropEntry(en);toast('Smazáno');render()}catch(e){toast('Smazání se nepovedlo: '+errText(e))}}}

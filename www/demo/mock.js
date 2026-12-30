@@ -73,6 +73,7 @@ B.prototype.then=function(ok,no){
   return Promise.resolve(res).then(ok,no)};
 const listeners=[];
 window.supabase={createClient(){return{
+  rpc:async()=>({data:null,error:null}),
   from:t=>new B(t),
   auth:{
     getSession:async()=>({data:{session:localStorage.getItem('rkDemoOut')?null:{user:{email:email(),user_metadata:{pw_set:true}}}}}),
