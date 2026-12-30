@@ -1,6 +1,6 @@
 // Service worker: uloží aplikaci do telefonu, aby se otevřela i bez signálu.
 // Při každé změně aplikace zvyšte číslo verze.
-const VERSION = 'rk-v13';
+const VERSION = 'rk-v16';
 const SHELL = ['./', 'index.html', 'app.css', 'app.js', 'config.js', 'manifest.webmanifest',
   'vendor/supabase.js', 'icons/logo-white.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 
@@ -12,7 +12,7 @@ self.addEventListener('activate', e => {
 });
 self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
-  if (e.request.method !== 'GET' || url.origin !== location.origin) return; // Supabase a fonty jdou vždy přímo na síť
+  if (e.request.method !== 'GET' || url.origin !== location.origin || url.pathname.includes('/crm/')) return; // Supabase a fonty jdou vždy přímo na síť
   // nejdřív síť (aby byla vždy nejnovější verze), bez signálu uložená kopie
   e.respondWith(
     fetch(e.request, {cache: 'no-cache'}).then(r => {
