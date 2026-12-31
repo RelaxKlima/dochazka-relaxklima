@@ -22,7 +22,7 @@ const sb=window.supabase.createClient(CFG.supabaseUrl,CFG.supabaseAnonKey,{auth:
 
 /* ---------- state ---------- */
 let me=null,role='monter',email='';
-let members={},jobs={},locks={},entries=new Map(),loaded=false,loading=false;
+let members={},jobs={},locks={},entries=new Map(),loaded=false,loading=false,nacistZnovu=false;
 let slozky=[];       // moje zakázky, jejichž složku si smím prohlédnout
 let povolene=null;   // zakázky, které smím vybrat k zápisu; null = všechny
 let photos=[],uploading=0,curHours=0,kind=ls.get('kind','Montáž'),editing=null,editingMember=null,view='zapis';
@@ -71,8 +71,17 @@ async function otevriSlozku(){
   const foto=p.foto&&web(p.nahled),u=foto&&web(p.velky)||web(p.odkaz);
   return `<a class="sp" ${u?`href="${u}" target="_blank" rel="noopener noreferrer"`:''}><span class="si" aria-hidden="true">${foto?`<img src="${foto}" alt="" loading="lazy">`:'📄'}</span><span><b>${esc(p.nazev)}</b><small>${velikost(p.velikost)}</small></span></a>`}).join('');
 }
+/* Servisní list je v servis.js, tady jen to, co potřebuje z docházky. */
+const servis=window.RKServis({sb,$,esc,toast,ask,ls,uuid,rpc:(f,p)=>rpc(f,p),shrink:f=>shrink(f),errText,today,czD,fmtH,me:()=>me,zaznamy:()=>[...entries.values()].filter(e=>e.uid===me?.id),dnes:()=>crm?kDatu(today()).map(v=>v.job):[],hero:()=>renderHero(),obnov:()=>loadAll(),vyjezdy:()=>{if(me)renderVyjezdy()},
+ predvypln:async z=>{
+  if(!editing&&(F.note.value||F.from.value||photos.length)&&!await ask('V zápisu máte rozepsaný jiný záznam. Přepsat ho hodinami ze servisního listu?','Přepsat'))return;
+  resetForm();setMode('time');F.date.value=z.den;kind='Servis';renderKinds();location.hash='zapis';render();
+  F.job.value=z.job;if(crm)renderJobCrm();setSel(F.from,z.od);setSel(F.to,z.do);setSel(F.brk,String(z.pauza||0));F.km.value=z.km||'';F.note.value=z.poznamka.slice(0,1000);calc();if(crm)uloz();
+  $('#f').scrollIntoView();toast('Zkontrolujte hodiny a uložte záznam.')}});
 async function loadAll(){
- if(loading)return;loading=true;
+ if(loading){nacistZnovu=true;return}
+ if(!navigator.onLine){banner('Data se nepodařilo načíst: Nejste připojení k internetu.');render();return servis.zTelefonu()}
+ loading=true;
  try{
   const [p,sl,c,m,j,l,e]=await Promise.all([
    loadPovolene(),
@@ -85,7 +94,7 @@ async function loadAll(){
   members=Object.fromEntries(m.map(x=>[x.id,x]));jobs=Object.fromEntries(j.map(x=>[x.id,x]));locks=Object.fromEntries(l.map(x=>[x.ym,x]));
   entries=new Map(e.map(r=>[r.id,fromRow(r)]));povolene=p;slozky=sl;crm=c;loaded=true;banner('');
  }catch(err){banner('Data se nepodařilo načíst: '+errText(err))}
- loading=false;render();
+ loading=false;render();servis.nacti();if(nacistZnovu){nacistZnovu=false;return loadAll()}
 }
 
 /* ---------- CRM: vlastní výjezdy, přidělení, postup, žádosti ---------- */
@@ -348,12 +357,13 @@ function renderVyjezdy(){
  $('#vyjezdy').hidden=!crm;$('#f').classList.toggle('lift',!crm);$('#zadosti').hidden=!crm?.zadosti.length;if(!crm)return;
  const t=today(),ted=Date.now(),cely=v=>`${den(v.od)===t?'Dnes':esc(fmtD(den(v.od)))} ${cas(v.od)} až ${den(v.do)!==den(v.od)?esc(fmtD(den(v.do)))+' ':''}${cas(v.do)}`;
  const plan=crm.vyjezdy.filter(v=>den(v.do)>=t&&(v.zruseno||!(v.vykaz&&Date.parse(v.do)<ted))),dluh=crm.vyjezdy.filter(v=>!v.zruseno&&!v.vykaz&&den(v.do)<t);
- const zapis=v=>`<div class="ops"><button type="button" data-zapsat="${esc(v.id)}">Zapsat práci</button></div>`;
+ const zapis=v=>`<div class="ops"><button type="button" data-zapsat="${esc(v.id)}">Zapsat práci</button>${servis.umi(v.job)?`<button type="button" data-servis="${esc(v.job)}">Vyplnit servisní list</button>`:''}</div>`;
  $('#vList').innerHTML=(dluh.length?`<h3>Chybí výkaz</h3>`+dluh.map(v=>`<div class="ent"><div><b>${esc(v.kod)} · ${esc(v.nazev)}</b><small>${cely(v)}</small><small class="retmsg">${v.lhuta>=t?'Doplňte do '+esc(fmtD(v.lhuta)):'Lhůta skončila, zápis půjde jako žádost'}</small></div>${zapis(v)}</div>`).join(''):'')+
   (plan.length?(dluh.length?'<h3>Dnešní a další</h3>':'')+plan.map(v=>`<div class="ent${v.zruseno?' zrus':''}"><div><b>${cely(v)}</b>${v.zruseno?'<span class="pill ret">zrušeno</span>':v.zmeneno?'<span class="pill note">změněno</span>':''}<small>${esc(DRUHY[v.druh]||'')} · ${esc(v.kod)} · ${esc(v.nazev)}</small>${v.adresa||v.zakaznik?`<small>${esc([v.zakaznik,v.adresa].filter(Boolean).join(' · '))}</small>`:''}${v.tym?.length?`<small>S vámi: ${esc(v.tym.join(', '))}</small>`:''}${[v.pokyn,v.pokyn_vyjezdu].filter(Boolean).map(p=>`<p class="pokyn">${esc(p)}</p>`).join('')}</div>${!v.zruseno&&den(v.od)<=t?zapis(v):''}</div>`).join(''):dluh.length?'':'<p class="note">Nemáte naplánovaný žádný výjezd.</p>');
  $('#zList').innerHTML=crm.zadosti.map(z=>`<div class="ent"><div><b>${esc(fmtD(z.datum))} · ${esc(z.job&&jobs[z.job]?jobLabel(z.job):z.popis||'Zakázka')}</b><span class="pill${z.stav==='schvaleno'?' ok':z.stav==='zamitnuto'?' ret':''}">${{ceka:'čeká na jednatele',schvaleno:'schváleno',zamitnuto:'zamítnuto'}[z.stav]}</span><small>${esc(z.duvod)}</small>${z.odpoved?`<small>Odpověď: ${esc(z.odpoved)}</small>`:''}</div></div>`).join('');
 }
 $('#vList').addEventListener('click',e=>{
+ const sl=e.target.closest('[data-servis]');if(sl)return servis.novy(sl.dataset.servis);
  const v=crm?.vyjezdy.find(x=>x.id===e.target.closest('[data-zapsat]')?.dataset.zapsat);if(!v)return;
  if(editing){resetForm();obnov()}const t=today();
  F.date.value=den(v.do)<t?den(v.od):t;vyjezd=v.id;render();F.job.value=v.job;renderJobCrm();
@@ -533,21 +543,22 @@ function renderHero(){
   schvaleni:['Schvalování záznamů','Zkontrolujte záznamy a schvalte je, nebo je vraťte k opravě s komentářem.'],
   prehled:[lead()?'Přehled hodin':'Moje hodiny','Výkaz s filtrem podle období, zakázky'+(lead()?', zaměstnance':'')+' a stavu schválení'],
   zakazky:['Zakázky','Na co se zapisuje čas. Uzavřené zakázky se v zápisu nenabízí.'],
-  lide:['Lidé','Kdo aplikaci používá a jakou má roli']}[view];
- $('#title').textContent=H[0];$('#sub').textContent=loaded?H[1]:'Načítám data…';
+  lide:['Lidé','Kdo aplikaci používá a jakou má roli'],
+  servis:servis.hero()}[view];
+ $('#title').textContent=H[0];$('#sub').textContent=loaded||view==='servis'?H[1]:'Načítám data…';
  $('#figs').innerHTML=view==='zapis'?[[sum(mine.filter(e=>e.date===t)),'dnes'],[sum(mine.filter(e=>e.date>=mon)),'tento týden'],[sum(inMonth(me.id,t.slice(0,7))),ymName(t.slice(0,7))]].map(([v,l])=>`<div class="fig"><b>${fmtH(v)} h</b><span>${esc(l)}</span></div>`).join(''):'';
 }
 function render(){
  if(!me)return;
  renderNav();renderHero();
- ({zapis:renderZapis,schvaleni:renderSchvaleni,prehled:renderPrehled,zakazky:renderZakazky,lide:renderLide})[view]();
+ ({zapis:renderZapis,schvaleni:renderSchvaleni,prehled:renderPrehled,zakazky:renderZakazky,lide:renderLide,servis(){}})[view]();
 }
 function route(){
- const h=location.hash.slice(1),ok=VIEWS().map(v=>v[0]);view=ok.includes(h)?h:'zapis';
- for(const v of ['zapis','schvaleni','prehled','zakazky','lide'])$('#v-'+v).hidden=v!==view;
- render();
+ const h=location.hash.slice(1),ok=VIEWS().map(v=>v[0]),s=h.match(/^servis\/([0-9a-f-]{36})(?:\/(podpis|hotovo))?$/);if(view==='servis'&&!s)servis.zavri();view=s?'servis':ok.includes(h)?h:'zapis';
+ for(const v of ['zapis','schvaleni','prehled','zakazky','lide','servis'])$('#v-'+v).hidden=v!==view;
+ render();if(s)servis.otevri(s[1],s[2]);
 }
-addEventListener('hashchange',route);
+addEventListener('hashchange',()=>{if(me)route()});
 
 /* ---------- login ---------- */
 const show=id=>{for(const s of ['login','setpw','noaccess','app'])$('#'+s).hidden=s!==id};
@@ -582,22 +593,26 @@ function askPassword(){return new Promise(done=>{
   $('#pSave').disabled=true;const {error}=await sb.auth.updateUser({password:p1,data:{pw_set:true}});$('#pSave').disabled=false;
   if(error)return $('#pErr').textContent=/same|different/i.test(error.message)?'Nové heslo musí být jiné než to původní.':/weak|short|least/i.test(error.message)?'Heslo je příliš slabé, zvolte delší.':'Heslo se nepodařilo uložit: '+error.message;
   history.replaceState(null,'',location.pathname+location.hash);done()}})}
-const logout=async()=>{await sb.auth.signOut();me=null;entries=new Map();showLogin()};
+const logout=async()=>{await sb.auth.signOut();servis.konec();me=null;entries=new Map();showLogin()};
 $('#logoutBtn').addEventListener('click',async()=>{if(await ask('Odhlásit se z aplikace?','Odhlásit'))logout()});
 $('#naOut').addEventListener('click',logout);
 $('#naRetry').addEventListener('click',()=>start());
 
+// Bez signálu se obnova přihlášení i dotazy natahují na desítky vteřin, proto se na ně čeká jen chvíli
+const nejvys=(p,ms,v)=>Promise.race([p,new Promise(r=>setTimeout(()=>r(v),ms))]);
 async function start(){
- const {data:{session}}=await sb.auth.getSession();
- if(!session){showLogin();return}
- email=(session.user.email||'').toLowerCase();
- const {data,error}=await sb.from('members').select('*').eq('email',email).eq('active',true).maybeSingle();
- if(error&&!navigator.onLine&&ls.get('me',null)?.email===email){me=ls.get('me',null)}
+ const {data:{session},pozde}=await nejvys(sb.auth.getSession(),navigator.onLine?8000:700,{data:{session:null},pozde:true});
+ // Bez signálu se přihlášení neobnoví. Kdo se na tomto telefonu neodhlásil, smí dál vyplňovat, odesílat jde až po připojení.
+ const nesit=e=>!navigator.onLine||/fetch|network/i.test(e?.message||''),zustal=Object.keys(localStorage).some(k=>/^sb-.+-auth-token$/.test(k)),znam=ls.get('me',null);
+ if(!session&&!(zustal&&znam&&(pozde||!navigator.onLine))){showLogin();return}
+ email=(session?session.user.email||'':znam.email).toLowerCase();
+ const {data,error}=session?await nejvys(sb.from('members').select('*').eq('email',email).eq('active',true).maybeSingle(),znam?.email===email?8000:60000,{error:{message:'network'}}):{error:{message:'network'}};
+ if(error&&nesit(error)&&znam?.email===email){me=znam}
  else if(error||!data){$('#naEmail').textContent=email;show('noaccess');return}
  else{me=data;ls.set('me',me)}
- if(navigator.onLine&&(wantPw()||!session.user.user_metadata?.pw_set))await askPassword();
+ if(session&&navigator.onLine&&(wantPw()||!session.user.user_metadata?.pw_set))await askPassword();
  role=me.role;$('#whoName').textContent=me.name||email;
- show('app');renderKinds();calc();route();await loadAll();obnov();route();
+ show('app');renderKinds();calc();await servis.zTelefonu();route();await loadAll();obnov();route();
 }
 let started=false;
 sb.auth.onAuthStateChange((ev,session)=>{if(ev==='SIGNED_IN'&&(!me||started===false)){started=true;start()}if(ev==='SIGNED_OUT'){me=null;showLogin()}});
@@ -612,6 +627,6 @@ addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvt=e;$('#i
 $('#installBtn').addEventListener('click',async()=>{if(!installEvt)return;installEvt.prompt();await installEvt.userChoice;installEvt=null;$('#installBtn').hidden=true});
 if('serviceWorker' in navigator){
  navigator.serviceWorker.register('sw.js').catch(()=>{});
- let reloaded=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(reloaded)return;reloaded=true;if(!editing&&!F.note.value&&!F.from.value&&!photos.length)location.reload()});
+ let reloaded=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(reloaded)return;reloaded=true;if(!servis.rozepsano()&&!editing&&!F.note.value&&!F.from.value&&!photos.length)location.reload()});
 }
 }

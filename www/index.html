@@ -13,7 +13,7 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;600&family=Titillium+Web:ital,wght@0,300;0,400;0,600;0,700;1,300&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="app.css?v=9">
+<link rel="stylesheet" href="app.css?v=10">
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
 <body>
@@ -54,7 +54,7 @@
  <div class="card" style="max-width:420px"><h2>Nemáte přístup</h2><p>E-mail <b id="naEmail"></b> zatím není v seznamu lidí. Požádejte jednatele, aby vás přidal, pak se přihlaste znovu.</p><div class="actions"><button class="btn" id="naRetry" type="button">Zkusit znovu</button><button class="btn ghost" id="naOut" type="button">Odhlásit</button></div></div>
 </section>
 <div id="app" hidden>
-<div class="offline" id="offline" hidden>Jste offline. Záznamy půjde uložit, až bude připojení.</div>
+<div class="offline" id="offline" hidden>Jste offline. Servisní list vyplníte i tak, výkaz půjde uložit po připojení.</div>
 <header>
  <div class="bar">
   <img src="icons/logo-white.svg" alt="Relax Klima">
@@ -78,6 +78,7 @@
 
  <section id="v-zapis" hidden>
   <div class="card lift" id="vyjezdy" style="margin-bottom:20px" hidden><h2>Moje výjezdy</h2><div id="vList"></div></div>
+  <div class="card" id="sListy" style="margin-bottom:20px" hidden></div>
   <div class="grid two">
    <form id="f" class="card lift" autocomplete="off">
     <h2 id="fTitle">Nový záznam</h2>
@@ -132,6 +133,8 @@
    </div>
   </div>
  </section>
+
+ <section id="v-servis" hidden></section>
 
  <section id="v-schvaleni" hidden>
   <div class="card lift">
@@ -222,6 +225,8 @@
 
 <script src="config.js?v=3"></script>
 <script src="vendor/supabase.js"></script>
-<script src="app.js?v=12"></script>
+<script src="servisni-pdf.js?v=1"></script>
+<script src="servis.js?v=1"></script>
+<script src="app.js?v=13"></script>
 </body>
 </html>

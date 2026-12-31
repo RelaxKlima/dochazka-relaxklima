@@ -1,8 +1,8 @@
 // Service worker: uloží aplikaci do telefonu, aby se otevřela i bez signálu.
 // Při každé změně aplikace zvyšte číslo verze.
-const VERSION = 'rk-v16';
-const SHELL = ['./', 'index.html', 'app.css', 'app.js', 'config.js', 'manifest.webmanifest',
-  'vendor/supabase.js', 'icons/logo-white.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
+const VERSION = 'rk-v17';
+const SHELL = ['./', 'index.html', 'app.css', 'app.js', 'servis.js', 'servisni-pdf.js', 'config.js', 'manifest.webmanifest',
+  'vendor/supabase.js', 'fonts/TitilliumWeb-Regular.ttf', 'fonts/TitilliumWeb-SemiBold.ttf', 'icons/logo-tisk.jpg', 'icons/logo-white.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL.map(u => new Request(u, {cache: 'reload'})))).then(() => self.skipWaiting()));

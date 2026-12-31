@@ -84,7 +84,14 @@ function prehled(){
     zadosti:(db.zadosti||[]).filter(z=>z.member===m.id)}}
 const radek=(id,p,m)=>({id,member_id:m,date:p.datum,job_id:p.job,kind:p.druh,time_from:p.od||null,time_to:p.do||null,break_min:p.pauza,km:p.km,note:p.poznamka,photos:p.fotky});
 const ulozVazby=(id,z)=>{if(z)(db.vazby=db.vazby||{})[id]={...z.fotky,...(z.poznamka?{'':z.poznamka}:{})}};
+const listy=()=>db.listy=db.listy||[];
 const RPC={
+  doch_listy:()=>{const c=prehled(),J=db.jobs.filter(j=>/^RK/.test(j.code)),smi=role()==='monter'?c.vyjezdy.filter(v=>!v.zruseno).map(v=>v.job):J.map(j=>j.id);
+    return{zakazky:J.filter(j=>smi.includes(j.id)).map(j=>({job:j.id,kod:j.code,nazev:j.name,druh:'servis',zakaznik:j.client||j.name,ico:'',adresa:j.addr||'',kontakt:'Eva Vzorová',telefon:'601 222 333',lide:['Petr Dvořák'],zarizeni:(c.zarizeni[j.id]||[]).map((z,i)=>({id:z.id,nazev:z.nazev,cislo:'VZOR-'+(1001+i),plyn:'R32'}))})),
+      plyny:['R134a','R290','R32','R407C','R410A'],listy:listy().filter(x=>x.member===me().id).map(x=>{const j=db.jobs.find(y=>y.id===x.job)||{};return{id:x.id,job:x.job,kod:j.code,nazev:j.name,cislo:x.cislo,datum:x.datum,stav:'uzavreno',duvod:'',podpis:!x.bez_podpisu,pdf:x.pdf||'ceka'}})}},
+  doch_list:({p_id})=>{const x=listy().find(y=>y.id===p_id);return{...x,kod:db.jobs.find(j=>j.id===x.job)?.code}},
+  doch_list_uloz:({p})=>{let x=listy().find(y=>y.id===p.id);if(!x){x={...p,member:me().id,cislo:listy().filter(y=>y.job===p.job).length+1};listy().unshift(x)}return{cislo:x.cislo}},
+  doch_list_pdf:({p})=>{listy().find(y=>y.id===p.id).pdf='hotovo';return'hotovo'},
   doch_zarizeni:({p_entry,p})=>ulozVazby(p_entry,p),
   doch_prehled:()=>prehled(),
   doch_zakazky:()=>null,
@@ -110,8 +117,9 @@ window.supabase={createClient(){return{
     verifyOtp:async()=>({error:null}),
     signInWithPassword:async({email:e})=>{localStorage.setItem(UKEY,String(e).toLowerCase());localStorage.removeItem('rkDemoOut');setTimeout(()=>location.reload(),200);return{error:null}},
     updateUser:async()=>({error:null})},
-  storage:{from:()=>({
-    upload:async(path,blob)=>{const url=await new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result);f.readAsDataURL(blob)});
+  storage:{from:kam=>({
+    list:async()=>({data:[],error:null}),createSignedUrl:async p=>({data:{signedUrl:'https://ukazka.local/storage/v1/'+p},error:null}),
+    upload:async(path,blob)=>{if(kam!=='photos')return{error:null};const url=await new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result);f.readAsDataURL(blob)});
       const s=photosStore();s[path]=url;try{localStorage.setItem(PKEY,JSON.stringify(s))}catch(e){return{error:{message:'V ukázce je místo jen na pár fotek.'}}}return{error:null}},
     createSignedUrls:async l=>{const s=photosStore();return{data:l.map(p=>({path:p,signedUrl:s[p]||'icons/icon-192.png'})),error:null}},
     remove:async l=>{const s=photosStore();l.forEach(p=>delete s[p]);localStorage.setItem(PKEY,JSON.stringify(s));return{error:null}}})}
