@@ -94,6 +94,11 @@ const RPC={
   doch_list_pdf:({p})=>{listy().find(y=>y.id===p.id).pdf='hotovo';return'hotovo'},
   doch_zarizeni:({p_entry,p})=>ulozVazby(p_entry,p),
   doch_prehled:()=>prehled(),
+  doch_kalendar:({p_od,p_do})=>{const m=me(),B=['#1f77d0','#e07b00','#2e9e4f','#c2307f','#7a4fd0','#d63a2f'],L=db.members.filter(x=>x.active).map((x,i)=>({id:x.id,jmeno:x.name,barva:B[i%6],filtr:lead()||x.id===m.id})),J=db.jobs.filter(j=>/^RK/.test(j.code));
+    const M=db.members.find(x=>x.role==='monter').id,P=db.members.find(x=>x.role==='vedouci').id,V=db.members.find(x=>x.role==='jednatel').id;
+    const v=(i,n,k,od,do_,druh,lide,x)=>{const j=J[i%J.length];return{id:'00000000-0000-4000-8000-00000000000'+(i+1),job:j.id,kod:j.code,nazev:j.name,druh,od:cas(n,od),do:cas(k,do_),lide,zakaznik:j.client,adresa:j.addr,pokyn:'',pokyn_vyjezdu:'',...x}};
+    return{spusteno:true,lide:L,vyjezdy:[v(1,-2,-2,'08:00','12:00','servis',[M]),v(0,0,0,'08:00','16:00','montaz',[M,P],{pokyn:'Venkovní jednotku dát na konzoli vlevo od okna.'}),v(2,1,1,'07:30','15:00','montaz',[M]),v(4,4,6,'08:00','16:00','montaz',[P,V]),v(5,8,8,'09:00','11:00','servis',[V])]
+      .filter(x=>x.od.slice(0,10)<=p_do&&x.do.slice(0,10)>=p_od&&(lead()||x.lide.includes(m.id))),volno:[]}},
   doch_zakazky:()=>null,
   doch_slozky:()=>[],
   doch_podani:({p})=>{

@@ -13,7 +13,7 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;600&family=Titillium+Web:ital,wght@0,300;0,400;0,600;0,700;1,300&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="app.css?v=10">
+<link rel="stylesheet" href="app.css?v=11">
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
 <body>
@@ -134,6 +134,8 @@
   </div>
  </section>
 
+ <section id="v-kalendar" hidden></section>
+
  <section id="v-servis" hidden></section>
 
  <section id="v-schvaleni" hidden>
@@ -227,6 +229,7 @@
 <script src="vendor/supabase.js"></script>
 <script src="servisni-pdf.js?v=1"></script>
 <script src="servis.js?v=1"></script>
-<script src="app.js?v=13"></script>
+<script src="kalendar.js?v=1"></script>
+<script src="app.js?v=14"></script>
 </body>
 </html>

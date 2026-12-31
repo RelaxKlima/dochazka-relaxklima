@@ -94,7 +94,7 @@ async function loadAll(){
   members=Object.fromEntries(m.map(x=>[x.id,x]));jobs=Object.fromEntries(j.map(x=>[x.id,x]));locks=Object.fromEntries(l.map(x=>[x.ym,x]));
   entries=new Map(e.map(r=>[r.id,fromRow(r)]));povolene=p;slozky=sl;crm=c;loaded=true;banner('');
  }catch(err){banner('Data se nepodařilo načíst: '+errText(err))}
- loading=false;render();servis.nacti();if(nacistZnovu){nacistZnovu=false;return loadAll()}
+ loading=false;render();servis.nacti();if(view==='kalendar')kalendar.nacti();if(nacistZnovu){nacistZnovu=false;return loadAll()}
 }
 
 /* ---------- CRM: vlastní výjezdy, přidělení, postup, žádosti ---------- */
@@ -108,6 +108,8 @@ const isRK=j=>/^\s*RK/i.test(j?.code||'');
 const den=iso=>new Date(iso).toLocaleDateString('sv-SE',{timeZone:'Europe/Prague'});
 const cas=iso=>new Date(iso).toLocaleTimeString('cs-CZ',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Prague'});
 const DRUHY={zamereni:'Zaměření',montaz:'Montáž',servis:'Servis',oprava:'Oprava',jine:'Jiné'};
+/* Kalendář je v kalendar.js. Práci jde zapsat z výjezdu, který už začal a ještě nemá výkaz. */
+const kalendar=window.RKKalendar({$,esc,rpc:(f,p)=>rpc(f,p),errText,den,cas,DRUHY,today,umiZapsat:id=>!!crm?.vyjezdy.some(v=>v.id===id&&!v.zruseno&&!v.vykaz&&den(v.od)<=today()),umiServis:v=>den(v.od)<=today()&&!!crm?.vyjezdy.some(x=>x.id===v.id)&&servis.umi(v.job)});
 const kDatu=d=>crm.vyjezdy.filter(v=>!v.zruseno&&den(v.od)<=d&&den(v.do)>=d);
 
 /* ---------- data helpers ---------- */
@@ -362,14 +364,16 @@ function renderVyjezdy(){
   (plan.length?(dluh.length?'<h3>Dnešní a další</h3>':'')+plan.map(v=>`<div class="ent${v.zruseno?' zrus':''}"><div><b>${cely(v)}</b>${v.zruseno?'<span class="pill ret">zrušeno</span>':v.zmeneno?'<span class="pill note">změněno</span>':''}<small>${esc(DRUHY[v.druh]||'')} · ${esc(v.kod)} · ${esc(v.nazev)}</small>${v.adresa||v.zakaznik?`<small>${esc([v.zakaznik,v.adresa].filter(Boolean).join(' · '))}</small>`:''}${v.tym?.length?`<small>S vámi: ${esc(v.tym.join(', '))}</small>`:''}${[v.pokyn,v.pokyn_vyjezdu].filter(Boolean).map(p=>`<p class="pokyn">${esc(p)}</p>`).join('')}</div>${!v.zruseno&&den(v.od)<=t?zapis(v):''}</div>`).join(''):dluh.length?'':'<p class="note">Nemáte naplánovaný žádný výjezd.</p>');
  $('#zList').innerHTML=crm.zadosti.map(z=>`<div class="ent"><div><b>${esc(fmtD(z.datum))} · ${esc(z.job&&jobs[z.job]?jobLabel(z.job):z.popis||'Zakázka')}</b><span class="pill${z.stav==='schvaleno'?' ok':z.stav==='zamitnuto'?' ret':''}">${{ceka:'čeká na jednatele',schvaleno:'schváleno',zamitnuto:'zamítnuto'}[z.stav]}</span><small>${esc(z.duvod)}</small>${z.odpoved?`<small>Odpověď: ${esc(z.odpoved)}</small>`:''}</div></div>`).join('');
 }
-$('#vList').addEventListener('click',e=>{
+const vyjezdKlik=e=>{
  const sl=e.target.closest('[data-servis]');if(sl)return servis.novy(sl.dataset.servis);
  const v=crm?.vyjezdy.find(x=>x.id===e.target.closest('[data-zapsat]')?.dataset.zapsat);if(!v)return;
  if(editing){resetForm();obnov()}const t=today();
  F.date.value=den(v.do)<t?den(v.od):t;vyjezd=v.id;render();F.job.value=v.job;renderJobCrm();
  const k={montaz:'Montáž',servis:'Servis',oprava:'Servis'}[v.druh];if(k){kind=k;renderKinds()}
+ if(view!=='zapis'){location.hash='zapis';route();F.job.value=v.job;renderJobCrm()}
  uloz();$('#f').scrollIntoView({behavior:'smooth'});
-});
+};
+$('#vList').addEventListener('click',vyjezdKlik);$('#v-kalendar').addEventListener('click',vyjezdKlik);
 
 function renderZapis(){
  renderJobSelect();renderVyjezdy();
@@ -531,7 +535,8 @@ function renderLide(){
 }
 
 /* ---------- render & routing ---------- */
-const VIEWS=()=>lead()?[['zapis','Zápis'],['schvaleni','Ke schválení'],['prehled','Přehledy'],['zakazky','Zakázky'],['lide','Lidé']]:[['zapis','Zápis'],['prehled','Moje hodiny']];
+const KAL=()=>crm?[['kalendar','Kalendář']]:[];
+const VIEWS=()=>lead()?[['zapis','Zápis'],...KAL(),['schvaleni','Ke schválení'],['prehled','Přehledy'],['zakazky','Zakázky'],['lide','Lidé']]:[['zapis','Zápis'],...KAL(),['prehled','Moje hodiny']];
 function renderNav(){
  const pend=lead()?pendingList().filter(e=>status(e)==='pending').length:0;
  $('#nav').innerHTML=VIEWS().map(([v,t])=>`<a href="#${v}" data-v="${v}"${v===view?' aria-current="page"':''}>${t}${v==='schvaleni'&&pend?`<span class="cnt">${pend}</span>`:''}</a>`).join('');
@@ -544,6 +549,7 @@ function renderHero(){
   prehled:[lead()?'Přehled hodin':'Moje hodiny','Výkaz s filtrem podle období, zakázky'+(lead()?', zaměstnance':'')+' a stavu schválení'],
   zakazky:['Zakázky','Na co se zapisuje čas. Uzavřené zakázky se v zápisu nenabízí.'],
   lide:['Lidé','Kdo aplikaci používá a jakou má roli'],
+  kalendar:['Kalendář',{jednatel:'Výjezdy všech lidí',vedouci:'Výjezdy vašeho týmu'}[role]||'Vaše výjezdy'],
   servis:servis.hero()}[view];
  $('#title').textContent=H[0];$('#sub').textContent=loaded||view==='servis'?H[1]:'Načítám data…';
  $('#figs').innerHTML=view==='zapis'?[[sum(mine.filter(e=>e.date===t)),'dnes'],[sum(mine.filter(e=>e.date>=mon)),'tento týden'],[sum(inMonth(me.id,t.slice(0,7))),ymName(t.slice(0,7))]].map(([v,l])=>`<div class="fig"><b>${fmtH(v)} h</b><span>${esc(l)}</span></div>`).join(''):'';
@@ -551,12 +557,12 @@ function renderHero(){
 function render(){
  if(!me)return;
  renderNav();renderHero();
- ({zapis:renderZapis,schvaleni:renderSchvaleni,prehled:renderPrehled,zakazky:renderZakazky,lide:renderLide,servis(){}})[view]();
+ ({zapis:renderZapis,schvaleni:renderSchvaleni,prehled:renderPrehled,zakazky:renderZakazky,lide:renderLide,kalendar:kalendar.kresli,servis(){}})[view]();
 }
 function route(){
  const h=location.hash.slice(1),ok=VIEWS().map(v=>v[0]),s=h.match(/^servis\/([0-9a-f-]{36})(?:\/(podpis|hotovo))?$/);if(view==='servis'&&!s)servis.zavri();view=s?'servis':ok.includes(h)?h:'zapis';
- for(const v of ['zapis','schvaleni','prehled','zakazky','lide','servis'])$('#v-'+v).hidden=v!==view;
- render();if(s)servis.otevri(s[1],s[2]);
+ for(const v of ['zapis','kalendar','schvaleni','prehled','zakazky','lide','servis'])$('#v-'+v).hidden=v!==view;
+ render();if(view==='kalendar')kalendar.nacti();if(s)servis.otevri(s[1],s[2]);
 }
 addEventListener('hashchange',()=>{if(me)route()});
 
@@ -593,7 +599,7 @@ function askPassword(){return new Promise(done=>{
   $('#pSave').disabled=true;const {error}=await sb.auth.updateUser({password:p1,data:{pw_set:true}});$('#pSave').disabled=false;
   if(error)return $('#pErr').textContent=/same|different/i.test(error.message)?'Nové heslo musí být jiné než to původní.':/weak|short|least/i.test(error.message)?'Heslo je příliš slabé, zvolte delší.':'Heslo se nepodařilo uložit: '+error.message;
   history.replaceState(null,'',location.pathname+location.hash);done()}})}
-const logout=async()=>{await sb.auth.signOut();servis.konec();me=null;entries=new Map();showLogin()};
+const logout=async()=>{await sb.auth.signOut();servis.konec();kalendar.konec();me=null;entries=new Map();showLogin()};
 $('#logoutBtn').addEventListener('click',async()=>{if(await ask('Odhlásit se z aplikace?','Odhlásit'))logout()});
 $('#naOut').addEventListener('click',logout);
 $('#naRetry').addEventListener('click',()=>start());

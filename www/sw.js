@@ -1,7 +1,7 @@
 // Service worker: uloží aplikaci do telefonu, aby se otevřela i bez signálu.
 // Při každé změně aplikace zvyšte číslo verze.
-const VERSION = 'rk-v17';
-const SHELL = ['./', 'index.html', 'app.css', 'app.js', 'servis.js', 'servisni-pdf.js', 'config.js', 'manifest.webmanifest',
+const VERSION = 'rk-v18';
+const SHELL = ['./', 'index.html', 'app.css', 'app.js', 'servis.js', 'servisni-pdf.js', 'kalendar.js', 'config.js', 'manifest.webmanifest',
   'vendor/supabase.js', 'fonts/TitilliumWeb-Regular.ttf', 'fonts/TitilliumWeb-SemiBold.ttf', 'icons/logo-tisk.jpg', 'icons/logo-white.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
