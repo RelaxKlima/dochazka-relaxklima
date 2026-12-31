@@ -94,7 +94,7 @@ async function loadAll(){
   members=Object.fromEntries(m.map(x=>[x.id,x]));jobs=Object.fromEntries(j.map(x=>[x.id,x]));locks=Object.fromEntries(l.map(x=>[x.ym,x]));
   entries=new Map(e.map(r=>[r.id,fromRow(r)]));povolene=p;slozky=sl;crm=c;loaded=true;banner('');
  }catch(err){banner('Data se nepodařilo načíst: '+errText(err))}
- loading=false;render();servis.nacti();if(view==='kalendar')kalendar.nacti();if(nacistZnovu){nacistZnovu=false;return loadAll()}
+ loading=false;render();servis.nacti();if(crm)kalendar.priprav();if(view==='kalendar')kalendar.nacti();if(nacistZnovu){nacistZnovu=false;return loadAll()}
 }
 
 /* ---------- CRM: vlastní výjezdy, přidělení, postup, žádosti ---------- */
@@ -109,7 +109,7 @@ const den=iso=>new Date(iso).toLocaleDateString('sv-SE',{timeZone:'Europe/Prague
 const cas=iso=>new Date(iso).toLocaleTimeString('cs-CZ',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Prague'});
 const DRUHY={zamereni:'Zaměření',montaz:'Montáž',servis:'Servis',oprava:'Oprava',jine:'Jiné'};
 /* Kalendář je v kalendar.js. Práci jde zapsat z výjezdu, který už začal a ještě nemá výkaz. */
-const kalendar=window.RKKalendar({$,esc,rpc:(f,p)=>rpc(f,p),errText,den,cas,DRUHY,today,umiZapsat:id=>!!crm?.vyjezdy.some(v=>v.id===id&&!v.zruseno&&!v.vykaz&&den(v.od)<=today()),umiServis:v=>den(v.od)<=today()&&!!crm?.vyjezdy.some(x=>x.id===v.id)&&servis.umi(v.job)});
+const kalendar=window.RKKalendar({ls,me:()=>me,$,esc,rpc:(f,p)=>rpc(f,p),errText,den,cas,DRUHY,today,umiZapsat:id=>!!crm?.vyjezdy.some(v=>v.id===id&&!v.zruseno&&!v.vykaz&&den(v.od)<=today()),umiServis:v=>den(v.od)<=today()&&!!crm?.vyjezdy.some(x=>x.id===v.id)&&servis.umi(v.job)});
 const kDatu=d=>crm.vyjezdy.filter(v=>!v.zruseno&&den(v.od)<=d&&den(v.do)>=d);
 
 /* ---------- data helpers ---------- */
@@ -535,7 +535,7 @@ function renderLide(){
 }
 
 /* ---------- render & routing ---------- */
-const KAL=()=>crm?[['kalendar','Kalendář']]:[];
+const KAL=()=>crm||(!loaded&&kalendar.pamet())?[['kalendar','Kalendář']]:[];
 const VIEWS=()=>lead()?[['zapis','Zápis'],...KAL(),['schvaleni','Ke schválení'],['prehled','Přehledy'],['zakazky','Zakázky'],['lide','Lidé']]:[['zapis','Zápis'],...KAL(),['prehled','Moje hodiny']];
 function renderNav(){
  const pend=lead()?pendingList().filter(e=>status(e)==='pending').length:0;
